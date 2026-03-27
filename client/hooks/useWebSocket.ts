@@ -31,6 +31,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
   const socketRef = useRef<any>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<WSEvent | null>(null);
+  const [isReoptimizing, setIsReoptimizing] = useState(false);
   const handlersRef = useRef<EventHandler[]>([]);
   const connectionIdRef = useRef(0);
   const backoffRef = useRef(INITIAL_BACKOFF_MS);
@@ -213,6 +214,15 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/team-invites'] });
       });
 
+      socket.on('route:optimized', () => {
+        setIsReoptimizing(false);
+        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+      });
+
+      socket.on('route:reoptimizing', () => {
+        setIsReoptimizing(true);
+      });
+
       socket.on('pong', () => {});
 
       if (connectionIdRef.current !== connId) {
@@ -274,6 +284,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
   return {
     isConnected,
+    isReoptimizing,
     lastEvent,
     addHandler,
     connect,

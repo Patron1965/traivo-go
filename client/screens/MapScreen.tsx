@@ -12,6 +12,7 @@ import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
 import { useAuth } from '../context/AuthContext';
 import { useOfflineSync } from '../hooks/useOfflineSync';
+import { useWebSocket } from '../hooks/useWebSocket';
 import type { Order } from '../types';
 
 let MapView: any = null;
@@ -135,6 +136,7 @@ export function MapScreen({ navigation }: any) {
   const { currentPosition } = useGpsTracking();
   const { partner } = useTeam();
   const { startPosition } = useAuth();
+  const { isReoptimizing } = useWebSocket();
 
   const { data: breakConfig } = useQuery<{ enabled: boolean; durationMinutes: number; earliestSeconds: number; latestSeconds: number }>({
     queryKey: ['/api/mobile/break-config'],
@@ -390,6 +392,12 @@ export function MapScreen({ navigation }: any) {
 
   return (
     <View style={styles.container}>
+      {isReoptimizing && (
+        <View style={styles.optimizationBanner}>
+          <ActivityIndicator size="small" color="#fff" />
+          <Text style={styles.optimizationBannerText}>Optimerar rutt...</Text>
+        </View>
+      )}
       <MapView
         ref={mapRef}
         style={styles.map}
@@ -581,6 +589,23 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  optimizationBanner: {
+    position: 'absolute',
+    top: 0,
+    backgroundColor: '#2563EB',
+    padding: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    zIndex: 100,
+    width: '100%',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  optimizationBannerText: {
+    color: '#fff',
+    fontSize: FontSize.sm,
+    fontWeight: '600',
   },
   map: {
     flex: 1,

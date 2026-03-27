@@ -3088,4 +3088,70 @@ router.get('/eta-notification/config', async (req, res) => {
   } catch { res.status(503).json({ error: 'Kunde inte hämta konfiguration.' }); }
 });
 
+// ─── Proxy optimization jobs to traivo-one ───────────────────────────
+router.post('/optimization/jobs', async (req, res) => {
+  try {
+    const response = await fetch(`${process.env.TRAIVO_ONE_URL}/api/optimization/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req.body),
+    });
+    const data = await response.json();
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to submit optimization job' });
+  }
+});
+
+router.get('/optimization/jobs/:id/status', async (req, res) => {
+  try {
+    const response = await fetch(`${process.env.TRAIVO_ONE_URL}/api/optimization/jobs/${req.params.id}/status`);
+    const data = await response.json();
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch job status' });
+  }
+});
+
+router.get('/optimization/jobs/:id/result', async (req, res) => {
+  try {
+    const response = await fetch(`${process.env.TRAIVO_ONE_URL}/api/optimization/jobs/${req.params.id}/result`);
+    const data = await response.json();
+    res.json(data);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch job result' });
+  }
+});
+
+// ─── Batch GPS position endpoint ─────────────────────────────────────
+router.post('/mobile/position/batch', async (req, res) => {
+  try {
+    const { positions } = req.body; // Array of {lat, lng, timestamp, speed, driverId}
+    if (!Array.isArray(positions) || positions.length === 0) {
+      return res.status(400).json({ error: 'positions array required' });
+    }
+    // Insert all positions to driver_locations table
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const pos of positions) {
+        await client.query(
+          `INSERT INTO driver_locations (driver_id, latitude, longitude, speed, recorded_at)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [pos.driverId, pos.lat, pos.lng, pos.speed, pos.timestamp ? new Date(pos.timestamp) : new Date()]
+        );
+      }
+      await client.query('COMMIT');
+      res.json({ inserted: positions.length });
+    } catch (dbErr) {
+      await client.query('ROLLBACK');
+      throw dbErr;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to store positions' });
+  }
+});
+
 export { router as mobileRoutes, MOCK_ORDERS };

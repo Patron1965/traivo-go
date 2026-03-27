@@ -4,8 +4,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
 import type { GpsPosition } from '../types';
 
-const GPS_INTERVAL = 30000;
+const GPS_INTERVAL_FAST = 15000; // speed > 2 m/s
+const GPS_INTERVAL_SLOW = 60000; // speed <= 2 m/s
 const GPS_ENABLED_KEY = '@gps_tracking_enabled';
+const GPS_OFFLINE_BUFFER_KEY = 'gps_offline_buffer';
 const MAX_SEND_RETRIES = 2;
 const RETRY_DELAY_MS = 3000;
 
@@ -123,6 +125,39 @@ async function getCurrentPositionGlobal(): Promise<GpsPosition | null> {
   }
 }
 
+async function bufferPositionOffline(position: GpsPosition) {
+  try {
+    const existing = await AsyncStorage.getItem(GPS_OFFLINE_BUFFER_KEY);
+    const buffer: any[] = existing ? JSON.parse(existing) : [];
+    buffer.push({
+      lat: position.latitude,
+      lng: position.longitude,
+      speed: position.speed,
+      timestamp: position.timestamp || Date.now(),
+      driverId: undefined, // filled by server from auth
+    });
+    await AsyncStorage.setItem(GPS_OFFLINE_BUFFER_KEY, JSON.stringify(buffer));
+    console.log(`[GPS] Position buffered offline (${buffer.length} total)`);
+  } catch (e) {
+    console.error('[GPS] Failed to buffer position offline:', e);
+  }
+}
+
+async function flushOfflineBuffer() {
+  try {
+    const existing = await AsyncStorage.getItem(GPS_OFFLINE_BUFFER_KEY);
+    if (!existing) return;
+    const buffer: any[] = JSON.parse(existing);
+    if (buffer.length === 0) return;
+    console.log(`[GPS] Flushing ${buffer.length} buffered positions`);
+    await apiRequest('POST', '/api/mobile/position/batch', { positions: buffer });
+    await AsyncStorage.removeItem(GPS_OFFLINE_BUFFER_KEY);
+    console.log('[GPS] Offline buffer flushed successfully');
+  } catch (err) {
+    console.error('[GPS] Failed to flush offline buffer:', err);
+  }
+}
+
 async function sendPositionGlobal(position: GpsPosition, retries = MAX_SEND_RETRIES) {
   try {
     await apiRequest('POST', '/api/mobile/position', {
@@ -141,8 +176,28 @@ async function sendPositionGlobal(position: GpsPosition, retries = MAX_SEND_RETR
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
       return sendPositionGlobal(position, retries - 1);
     }
-    console.error('[GPS] All retries exhausted for position send');
+    console.error('[GPS] All retries exhausted, buffering offline');
+    await bufferPositionOffline(position);
   }
+}
+
+function getAdaptiveInterval(): number {
+  const speed = globalState.currentPosition?.speed;
+  if (speed != null && speed > 2) return GPS_INTERVAL_FAST;
+  return GPS_INTERVAL_SLOW;
+}
+
+function restartIntervalIfNeeded() {
+  if (!globalState.isTracking) return;
+  const desiredInterval = getAdaptiveInterval();
+  if (globalIntervalId) clearInterval(globalIntervalId);
+  globalIntervalId = setInterval(async () => {
+    const p = await getCurrentPositionGlobal();
+    if (p) {
+      sendPositionGlobal(p);
+      restartIntervalIfNeeded(); // re-evaluate interval based on new speed
+    }
+  }, desiredInterval);
 }
 
 async function startTrackingGlobal() {
@@ -157,14 +212,26 @@ async function startTrackingGlobal() {
   updateGlobalState({ isTracking: true, trackingStatus: 'traveling' });
   await AsyncStorage.setItem(GPS_ENABLED_KEY, 'true');
 
+  // Flush any offline-buffered positions on start
+  flushOfflineBuffer();
+
   const pos = await getCurrentPositionGlobal();
   if (pos) sendPositionGlobal(pos);
 
-  if (globalIntervalId) clearInterval(globalIntervalId);
-  globalIntervalId = setInterval(async () => {
-    const p = await getCurrentPositionGlobal();
-    if (p) sendPositionGlobal(p);
-  }, GPS_INTERVAL);
+  // Use adaptive interval based on speed
+  restartIntervalIfNeeded();
+
+  // Listen for network restoration to flush offline buffer
+  try {
+    const NetInfo = await import('@react-native-community/netinfo');
+    NetInfo.default.addEventListener((state) => {
+      if (state.isConnected) {
+        flushOfflineBuffer();
+      }
+    });
+  } catch (e) {
+    // NetInfo not available (e.g. web), skip network listener
+  }
 }
 
 async function stopTrackingGlobal() {

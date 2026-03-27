@@ -561,3 +561,38 @@ export const NOTIFICATION_TYPE_CONFIG: Record<NotificationType, { icon: string; 
   sign_off_complete: { icon: 'file-text', color: '#009688', label: 'Kvittering' },
   system: { icon: 'info', color: '#607D8B', label: 'System' },
 };
+
+
+
+export interface OptimizationJob {
+  id: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  createdAt: string;
+  completedAt?: string;
+  error?: string;
+}
+
+export interface OptimizedStop {
+  orderId: string;
+  sequence: number;
+  estimatedArrival: string;
+  estimatedDeparture: string;
+  lat: number;
+  lng: number;
+}
+
+export interface OptimizedRoute {
+  vehicleId: string;
+  driverId: string;
+  stops: OptimizedStop[];
+  totalDistance: number;
+  estimatedDuration: number;
+}
+
+export interface OptimizationResult {
+  jobId: string;
+  routes: OptimizedRoute[];
+  totalDistance: number;
+  totalDuration: number;
+  unassignedStops: string[];
+}

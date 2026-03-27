@@ -32,6 +32,9 @@ export function RouteFeedbackScreen({ navigation }: any) {
   const [rating, setRating] = useState(0);
   const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
   const [comment, setComment] = useState('');
+  const [optimizationJobId, setOptimizationJobId] = useState('');
+  const [actualDuration, setActualDuration] = useState('');
+  const [actualDistance, setActualDistance] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -57,6 +60,9 @@ export function RouteFeedbackScreen({ navigation }: any) {
         reasons: selectedReasons,
         comment,
         date: new Date().toISOString().split('T')[0],
+        ...(optimizationJobId ? { optimizationJobId } : {}),
+        ...(actualDuration ? { actualDuration: Number(actualDuration) } : {}),
+        ...(actualDistance ? { actualDistance: Number(actualDistance) } : {}),
       }, token);
       setSubmitted(true);
     } catch (err: any) {
@@ -158,6 +164,32 @@ export function RouteFeedbackScreen({ navigation }: any) {
           );
         })}
       </View>
+
+      <ThemedText variant="subtitle" style={styles.sectionTitle}>
+        Faktisk körtid (min)
+      </ThemedText>
+      <TextInput
+        testID="input-actual-duration"
+        style={styles.numberInput}
+        placeholder="t.ex. 120"
+        placeholderTextColor={Colors.textMuted}
+        value={actualDuration}
+        onChangeText={setActualDuration}
+        keyboardType="numeric"
+      />
+
+      <ThemedText variant="subtitle" style={styles.sectionTitle}>
+        Faktiskt avstånd (km)
+      </ThemedText>
+      <TextInput
+        testID="input-actual-distance"
+        style={styles.numberInput}
+        placeholder="t.ex. 85"
+        placeholderTextColor={Colors.textMuted}
+        value={actualDistance}
+        onChangeText={setActualDistance}
+        keyboardType="numeric"
+      />
 
       <ThemedText variant="subtitle" style={styles.sectionTitle}>
         Kommentar (valfritt)
