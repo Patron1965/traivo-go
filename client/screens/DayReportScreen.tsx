@@ -10,10 +10,41 @@ import { Card } from '../components/Card';
 import { Colors, Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { formatDuration } from '../lib/format';
+import { apiRequest } from '../lib/query-client';
 import type { Order } from '../types';
 
 const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad'];
 const IMPOSSIBLE_STATUSES = ['impossible', 'failed'];
+const PLANNED_STATUSES = ['ny', 'skapad', 'planerad', 'planerad_pre', 'planerad_resurs', 'planerad_las', 'planned', 'dispatched', 'deferred'];
+const IN_PROGRESS_STATUSES = ['paborjad', 'in_progress', 'on_site', 'en_route'];
+
+function StatusSummaryChip({ label, count, color, testID }: { label: string; count: number; color: string; testID: string }) {
+  return (
+    <View style={ssc.chip} testID={testID}>
+      <View style={[ssc.dot, { backgroundColor: color }]} />
+      <ThemedText variant="caption" color={Colors.textSecondary} style={ssc.label}>{label}</ThemedText>
+      <ThemedText variant="label" color={Colors.text} style={ssc.count}>{count}</ThemedText>
+    </View>
+  );
+}
+
+const ssc = StyleSheet.create({
+  chip: {
+    flex: 1,
+    minWidth: 64,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4, marginBottom: 2 },
+  label: { fontSize: 11, textAlign: 'center' },
+  count: { fontWeight: '800', fontSize: FontSize.lg },
+});
 
 function ProgressCircle({ percentage }: { percentage: number }) {
   const clamp = Math.min(100, Math.max(0, percentage));
@@ -86,7 +117,8 @@ export function DayReportScreen() {
   const today = new Date().toISOString().split('T')[0];
 
   const { data: orders } = useQuery<Order[]>({
-    queryKey: ['/api/mobile/my-orders'],
+    queryKey: ['/api/mobile/my-orders', today],
+    queryFn: () => apiRequest('GET', `/api/mobile/my-orders?date=${today}`),
   });
 
   const stats = useMemo(() => {
@@ -95,6 +127,8 @@ export function DayReportScreen() {
     const finished = orders.filter(o => FINISHED_STATUSES.includes(o.status));
     const impossible = orders.filter(o => IMPOSSIBLE_STATUSES.includes(o.status));
     const remaining = orders.filter(o => !FINISHED_STATUSES.includes(o.status) && !IMPOSSIBLE_STATUSES.includes(o.status) && o.status !== 'cancelled');
+    const planned = orders.filter(o => PLANNED_STATUSES.includes(o.status));
+    const inProgress = orders.filter(o => IN_PROGRESS_STATUSES.includes(o.status));
 
     const estimatedMin = orders.reduce((sum, o) => sum + (o.estimatedDuration || o.estimatedMinutes || 0), 0);
     const actualMin = orders.reduce((sum, o) => {
@@ -126,7 +160,7 @@ export function DayReportScreen() {
 
     const percentage = total > 0 ? Math.round((finished.length / total) * 100) : 0;
 
-    return { total, finished, impossible, remaining, estimatedMin, actualMin, photos, signatures, typeMap, materials, percentage, orders };
+    return { total, finished, impossible, remaining, planned, inProgress, estimatedMin, actualMin, photos, signatures, typeMap, materials, percentage, orders };
   }, [orders]);
 
   const shareReport = async () => {
@@ -193,6 +227,20 @@ export function DayReportScreen() {
                   <ThemedText variant="caption" color="#EF4444">{stats.impossible.length} omöjliga</ThemedText>
                 ) : null}
               </View>
+            </View>
+          </Card>
+
+          <Card style={s.statusCard}>
+            <View style={s.statusCardHeader}>
+              <Feather name="bar-chart-2" size={16} color={Colors.primary} />
+              <ThemedText variant="label" color={Colors.text} style={s.statusCardTitle}>Status</ThemedText>
+            </View>
+            <View style={s.statusChipsRow}>
+              <StatusSummaryChip label="Alla" count={stats.total} color={Colors.textMuted} testID="chip-status-all" />
+              <StatusSummaryChip label="Plan" count={stats.planned.length} color={Colors.statusPlanerad} testID="chip-status-planned" />
+              <StatusSummaryChip label="Pågår" count={stats.inProgress.length} color={Colors.statusPaborjad} testID="chip-status-in-progress" />
+              <StatusSummaryChip label="Klar" count={stats.finished.length} color={Colors.statusCompleted} testID="chip-status-finished" />
+              <StatusSummaryChip label="Misslyckad" count={stats.impossible.length} color={Colors.statusFailed} testID="chip-status-failed" />
             </View>
           </Card>
 
@@ -309,6 +357,24 @@ const createDayReportStyles = () => StyleSheet.create({
   progressInfo: {
     flex: 1,
     gap: 4,
+  },
+  statusCard: {
+    marginBottom: Spacing.md,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  statusCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  statusCardTitle: {
+    fontWeight: '600',
+  },
+  statusChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
   },
   statsGrid: {
     flexDirection: 'row',
