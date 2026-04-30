@@ -217,9 +217,15 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   // Test-only branding switch bridge. Lets automated UI tests on the web
   // build push a new branding object via a DOM event without depending on
   // the server, so we can verify all converted screens react in place.
-  // Active only on web in __DEV__ so it never ships in production bundles.
+  // Active on web in __DEV__ OR when explicitly opted-in at build time
+  // via EXPO_PUBLIC_ENABLE_TEST_BRIDGE=1, so the e2e Playwright suite can
+  // run against a pre-exported (production-mode) web bundle without the
+  // dev server.
   useEffect(() => {
-    if (!__DEV__) return;
+    const testBridgeEnabled =
+      // eslint-disable-next-line no-undef
+      __DEV__ || process.env.EXPO_PUBLIC_ENABLE_TEST_BRIDGE === '1';
+    if (!testBridgeEnabled) return;
     if (Platform.OS !== 'web') return;
     const w: Window | undefined =
       typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : undefined;

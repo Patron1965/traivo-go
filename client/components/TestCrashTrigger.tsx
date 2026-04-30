@@ -7,14 +7,20 @@ import { Platform } from 'react-native';
  * that ErrorBoundary / ScreenErrorBoundary fallbacks react to live brand
  * colour changes (task #26 / follow-up #27).
  *
- * No-op in production bundles (`__DEV__` is false) and on native (where
+ * No-op in production bundles (`__DEV__` is false and the test bridge is
+ * not opted in via EXPO_PUBLIC_ENABLE_TEST_BRIDGE=1) and on native (where
  * `window` does not exist) — so it cannot be triggered by end users.
  */
+function isTestBridgeEnabled(): boolean {
+  // eslint-disable-next-line no-undef
+  return __DEV__ || process.env.EXPO_PUBLIC_ENABLE_TEST_BRIDGE === '1';
+}
+
 export function TestCrashTrigger({ eventName }: { eventName: string }) {
   const [shouldCrash, setShouldCrash] = useState(false);
 
   useEffect(() => {
-    if (!__DEV__) return;
+    if (!isTestBridgeEnabled()) return;
     if (Platform.OS !== 'web') return;
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     const handler = () => setShouldCrash(true);
@@ -22,7 +28,7 @@ export function TestCrashTrigger({ eventName }: { eventName: string }) {
     return () => window.removeEventListener(eventName, handler);
   }, [eventName]);
 
-  if (!__DEV__) return null;
+  if (!isTestBridgeEnabled()) return null;
   if (Platform.OS !== 'web') return null;
   if (shouldCrash) {
     throw new Error(`TestCrashTrigger:${eventName}`);

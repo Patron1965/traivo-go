@@ -78,9 +78,15 @@ async function loginIfNeeded(page: Page) {
     await pinTab.first().click();
     await page.locator('[data-testid="input-pin"]').first().fill('1234');
     await page.locator('[data-testid="button-login"]').first().click();
-    // Wait for tabbed UI / hamburger to appear.
-    await page.waitForSelector('[data-testid="button-hamburger-menu"]', { timeout: 15_000 });
   }
+  // Post-login: HomeScreen replaces the navigator's hamburger headerRight
+  // with a notification bell. Wait for that bell (or the hamburger button
+  // on other tabs) — whichever comes first — to confirm the tabbed UI is
+  // mounted before any navigate() runs.
+  await page.waitForSelector(
+    '[data-testid="button-notifications"], [data-testid="button-hamburger-menu"]',
+    { timeout: 30_000 },
+  );
 }
 
 async function brandColorFingerprint(
@@ -211,7 +217,7 @@ async function tapMenuItem(page: Page, id: string) {
 async function goHome(page: Page) {
   await ensureClosedHamburger(page);
   // Bottom tab "Hem".
-  const homeBtn = page.getByRole('button', { name: /Hem/ }).first();
+  const homeBtn = page.getByRole('tab', { name: /Hem/ }).first();
   if (await homeBtn.count()) {
     await homeBtn.click();
   }
@@ -219,7 +225,7 @@ async function goHome(page: Page) {
 
 async function goToOrders(page: Page) {
   await ensureClosedHamburger(page);
-  await page.getByRole('button', { name: /Uppdrag/ }).first().click();
+  await page.getByRole('tab', { name: /Uppdrag/ }).first().click();
 }
 
 async function openFirstOrderDetail(page: Page) {
@@ -236,12 +242,12 @@ const CONVERTED_SCREENS: ScreenTarget[] = [
   {
     name: 'DayReport',
     rootTestId: 'screen-DayReport',
-    navigate: async (p) => { await ensureClosedHamburger(p); await p.getByRole('button', { name: /Rapport/ }).first().click(); },
+    navigate: async (p) => { await ensureClosedHamburger(p); await p.getByRole('tab', { name: /Rapport/ }).first().click(); },
   },
   {
     name: 'Todo',
     rootTestId: 'screen-Todo',
-    navigate: async (p) => { await ensureClosedHamburger(p); await p.getByRole('button', { name: /Att göra/ }).first().click(); },
+    navigate: async (p) => { await ensureClosedHamburger(p); await p.getByRole('tab', { name: /Att göra/ }).first().click(); },
   },
   // Hamburger drawer overlay
   {
@@ -366,7 +372,9 @@ test.describe('Brand colors update in-place when tenant branding changes', () =>
 
     for (const screen of CONVERTED_SCREENS) {
       await test.step(`Switches colors in-place on ${screen.name}`, async () => {
+        process.stdout.write(`\n  >> ${screen.name} navigating...\n`);
         await screen.navigate(page);
+        process.stdout.write(`  >> ${screen.name} navigated\n`);
 
         const rootSelector = `[data-testid="${screen.rootTestId}"]`;
         await page.waitForSelector(rootSelector, { timeout: 10_000 });

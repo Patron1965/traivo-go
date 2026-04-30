@@ -1007,9 +1007,9 @@ export function OrderDetailScreen({ route, navigation }: any) {
         />
 
         {etaMessage ? (
-          <View style={[styles.etaFeedback, { backgroundColor: etaMessage.isError ? Colors.error + '15' : Colors.success + '15' }]}>
-            <Feather name={etaMessage.isError ? 'alert-circle' : 'check-circle'} size={14} color={etaMessage.isError ? Colors.error : Colors.success} />
-            <ThemedText variant="caption" color={etaMessage.isError ? Colors.error : Colors.success}>
+          <View style={[styles.etaFeedback, { backgroundColor: etaMessage.isError ? Colors.danger + '15' : Colors.success + '15' }]}>
+            <Feather name={etaMessage.isError ? 'alert-circle' : 'check-circle'} size={14} color={etaMessage.isError ? Colors.danger : Colors.success} />
+            <ThemedText variant="caption" color={etaMessage.isError ? Colors.danger : Colors.success}>
               {etaMessage.text}
             </ThemedText>
           </View>

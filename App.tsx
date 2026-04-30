@@ -38,26 +38,26 @@ export default function App() {
   if (!fontsLoaded && !fontError) return null;
 
   return (
-    <ErrorBoundary>
-      <TestCrashTrigger eventName="plannix:test-crash-app" />
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <SafeAreaProvider>
-          <KeyboardProvider>
-            <QueryClientProvider client={queryClient}>
-              <AuthProvider>
-                <BrandingProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <KeyboardProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+              <BrandingProvider>
+                <ErrorBoundary>
+                  <TestCrashTrigger eventName="plannix:test-crash-app" />
                   <UrgentJobProvider>
                     <NavigationContainer>
                       <RootNavigator />
                       <StatusBar style="auto" />
                     </NavigationContainer>
                   </UrgentJobProvider>
-                </BrandingProvider>
-              </AuthProvider>
-            </QueryClientProvider>
-          </KeyboardProvider>
-        </SafeAreaProvider>
-      </GestureHandlerRootView>
-    </ErrorBoundary>
+                </ErrorBoundary>
+              </BrandingProvider>
+            </AuthProvider>
+          </QueryClientProvider>
+        </KeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

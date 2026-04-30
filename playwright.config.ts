@@ -12,6 +12,20 @@ export default defineConfig({
   reporter: [['list']],
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // Boot the static SPA server (serves the test-bridge-enabled web bundle
+  // on port 8081). The Express API on port 5000 must already be running
+  // (Replit `Start application` workflow). If you're running this outside
+  // Replit, start it manually with `npm run dev`.
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: 'tsx script/serve-test-spa.ts',
+        url: 'http://localhost:8081/',
+        reuseExistingServer: true,
+        timeout: 30_000,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      },
   use: {
     baseURL: BASE_URL,
     trace: 'retain-on-failure',

@@ -21,7 +21,7 @@ import { triggerNotification, triggerImpact, NotificationFeedbackType, ImpactFee
 import { ThemedText } from '../components/ThemedText';
 import { Card } from '../components/Card';
 import { StatusBadge } from '../components/StatusBadge';
-import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
+import { Colors, Spacing, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { apiRequest } from '../lib/query-client';
 import { estimateTravelMinutes, formatTravelTime } from '../lib/travel-time';
@@ -79,14 +79,6 @@ function TimelineSeparator() {
 
 const SWIPE_THRESHOLD = 60;
 const ACTION_WIDTH = 100;
-
-const FILTER_OPTIONS: { label: string; value: OrderStatus | 'all' }[] = [
-  { label: 'Alla', value: 'all' },
-  { label: 'Plan', value: 'planned' },
-  { label: 'Pågår', value: 'in_progress' },
-  { label: 'Klar', value: 'completed' },
-  { label: 'Misslyckad', value: 'failed' },
-];
 
 function getStatusBorderColor(status: OrderStatus): string {
   switch (status) {
@@ -521,7 +513,6 @@ export function OrdersScreen({ navigation }: any) {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const queryClient = useQueryClient();
-  const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const { currentPosition } = useGpsTracking();
@@ -616,12 +607,7 @@ export function OrdersScreen({ navigation }: any) {
   const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad'];
 
   const filteredOrders = useMemo(() => {
-    const filtered = orders?.filter(o => {
-      if (filter === 'all') return true;
-      if (filter === 'completed') return FINISHED_STATUSES.includes(o.status);
-      return o.status === filter;
-    }) || [];
-    const sorted = [...filtered].sort((a, b) => {
+    const sorted = [...((orders || []).filter(o => o.status !== 'cancelled'))].sort((a, b) => {
       const aFinished = FINISHED_STATUSES.includes(a.status);
       const bFinished = FINISHED_STATUSES.includes(b.status);
       if (aFinished && bFinished && a.completedAt && b.completedAt) {
@@ -635,7 +621,7 @@ export function OrdersScreen({ navigation }: any) {
       return 0;
     });
     return sorted;
-  }, [orders, filter, escalatedOrderId]);
+  }, [orders, escalatedOrderId]);
 
   const handleAdvance = useCallback((orderId: number | string, nextStatus: OrderStatus) => {
     statusMutation.mutate({ orderId, status: nextStatus });
@@ -678,11 +664,12 @@ export function OrdersScreen({ navigation }: any) {
     <View style={styles.container}>
       <View style={[styles.dateNav, { marginTop: headerHeight + Spacing.sm }]}>
         <Pressable
-          style={styles.dateNavBtn}
+          style={({ pressed }) => [styles.dateNavBtn, pressed ? styles.dateNavBtnPressed : null]}
           onPress={() => setSelectedDate(shiftDate(selectedDate, -1))}
           testID="button-date-prev"
+          hitSlop={8}
         >
-          <Feather name="chevron-left" size={28} color="#FFFFFF" />
+          <Feather name="chevron-left" size={26} color={Colors.textInverse} />
         </Pressable>
         <Pressable
           style={styles.dateNavCenter}
@@ -702,39 +689,21 @@ export function OrdersScreen({ navigation }: any) {
           ) : null}
         </Pressable>
         <Pressable
-          style={[styles.dateNavBtn, isAtMax ? styles.dateNavBtnDisabled : null]}
+          style={({ pressed }) => [
+            styles.dateNavBtn,
+            isAtMax ? styles.dateNavBtnDisabled : null,
+            pressed && !isAtMax ? styles.dateNavBtnPressed : null,
+          ]}
           onPress={() => {
             if (!isAtMax) setSelectedDate(shiftDate(selectedDate, 1));
           }}
           disabled={isAtMax}
           testID="button-date-next"
+          hitSlop={8}
         >
-          <Feather name="chevron-right" size={28} color={isAtMax ? Colors.textMuted : '#FFFFFF'} />
+          <Feather name="chevron-right" size={26} color={isAtMax ? Colors.textMuted : Colors.textInverse} />
         </Pressable>
       </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filterContainer}
-      >
-        {FILTER_OPTIONS.map(opt => (
-          <Pressable
-            key={opt.value}
-            style={[styles.filterChip, filter === opt.value ? styles.filterActive : null]}
-            onPress={() => setFilter(opt.value)}
-            testID={`button-filter-${opt.value}`}
-          >
-            <ThemedText
-              variant="caption"
-              color={filter === opt.value ? Colors.textInverse : Colors.textSecondary}
-              style={styles.filterText}
-            >
-              {opt.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </ScrollView>
 
       {isLoading ? (
         <ActivityIndicator color={Colors.primary} style={styles.loader} />
@@ -803,6 +772,10 @@ const createOrdersStyles = () => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dateNavBtnPressed: {
+    backgroundColor: Colors.primaryDark,
+    opacity: 0.9,
+  },
   dateNavBtnDisabled: {
     backgroundColor: Colors.border,
   },
@@ -817,31 +790,6 @@ const createOrdersStyles = () => StyleSheet.create({
     paddingVertical: 3,
     borderRadius: BorderRadius.round,
     marginLeft: Spacing.xs,
-  },
-  filterScroll: {
-    flexGrow: 0,
-    flexShrink: 0,
-  },
-  filterContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    gap: Spacing.sm,
-  },
-  filterChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.round,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-  },
-  filterActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  filterText: {
-    fontSize: FontSize.sm,
   },
   orderPressable: {
     position: 'relative',
