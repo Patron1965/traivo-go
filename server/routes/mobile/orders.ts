@@ -3,7 +3,7 @@ import { pool, sendPushNotification } from '../../db';
 import {
   MOCK_RESOURCE, MOCK_TOKEN, MOCK_TEAM, MOCK_ORDERS, MOCK_ARTICLES,
   MOCK_CHECKLIST_TEMPLATES, MOCK_MATERIAL_LOGS, MOCK_MAX_LOGS,
-  findMockOrder,
+  findMockOrder, enrichOrderForMobile, getOrderMaterials,
 } from './mockData';
 import {
   IS_MOCK_MODE, plannixFetch, getAuthHeader, haversineDistance,
@@ -19,7 +19,7 @@ router.get('/my-orders', async (req, res) => {
     const teamMemberIds = MOCK_TEAM.status === 'active'
       ? MOCK_TEAM.members.map((m: any) => m.resourceId)
       : [];
-    const tagged = orders.map(o => ({
+    const tagged = orders.map(o => enrichOrderForMobile({
       ...o,
       isTeamOrder: teamMemberIds.length > 1 && teamMemberIds.includes(o.resourceId),
       teamName: teamMemberIds.length > 1 && teamMemberIds.includes(o.resourceId) ? MOCK_TEAM.name : undefined,
@@ -36,7 +36,7 @@ router.get('/my-orders', async (req, res) => {
     });
     if (status === 200) {
       const rawOrders = Array.isArray(data) ? data : (data.orders || []);
-      const transformed = rawOrders.map(transformPlannixOrder);
+      const transformed = rawOrders.map((o: any) => enrichOrderForMobile(transformPlannixOrder(o)));
       res.json(transformed);
     } else {
       res.status(status).json(data);
@@ -51,7 +51,7 @@ router.get('/orders/:id', async (req, res) => {
   if (IS_MOCK_MODE) {
     const order = findMockOrder(req.params.id);
     if (order) {
-      res.json(order);
+      res.json(enrichOrderForMobile(order));
     } else {
       res.status(404).json({ error: 'Order hittades inte' });
     }
@@ -64,7 +64,7 @@ router.get('/orders/:id', async (req, res) => {
       headers: getAuthHeader(req),
     });
     if (status === 200 && data) {
-      res.json(transformPlannixOrder(data));
+      res.json(enrichOrderForMobile(transformPlannixOrder(data)));
     } else {
       res.status(status).json(data);
     }
@@ -283,7 +283,7 @@ router.patch('/orders/:id/status', async (req, res) => {
           { orderId: String(order.id), orderNumber: order.orderNumber, status: newStatus }
         ).catch(() => {});
       }
-      res.json(order);
+      res.json(enrichOrderForMobile(order));
     } else {
       res.status(404).json({ error: 'Order hittades inte' });
     }
@@ -301,6 +301,11 @@ router.patch('/orders/:id/status', async (req, res) => {
       handleTimeEntries(req.params.id, driverId, newStatus).catch(err => {
         console.error('[time-entries] Error in non-mock handleTimeEntries:', err.message);
       });
+      const enriched = data && typeof data === 'object'
+        ? enrichOrderForMobile(transformPlannixOrder(data))
+        : data;
+      res.status(status).json(enriched);
+      return;
     }
     res.status(status).json(data);
   } catch (error: any) {
@@ -535,8 +540,7 @@ router.post('/orders/:id/deviations', async (req, res) => {
 router.get('/orders/:id/materials', async (req, res) => {
   if (IS_MOCK_MODE) {
     const orderId = parseInt(req.params.id);
-    const logs = MOCK_MATERIAL_LOGS.filter(m => m.orderId === orderId);
-    res.json(logs);
+    res.json(getOrderMaterials(orderId));
     return;
   }
   try {

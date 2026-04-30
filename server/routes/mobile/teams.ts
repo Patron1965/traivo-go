@@ -1,10 +1,10 @@
-import { Router } from 'express';
+import { Router, Request, Response } from 'express';
 import { MOCK_RESOURCE, MOCK_TOKEN, MOCK_TEAM, MOCK_RESOURCES, MOCK_TEAM_INVITES, MOCK_ORDERS } from './mockData';
 import { IS_MOCK_MODE, plannixFetch, getAuthHeader } from './proxyHelper';
 
 const router = Router();
 
-router.get('/my-team', async (req, res) => {
+async function myTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.includes(MOCK_TOKEN)) {
@@ -45,9 +45,9 @@ router.get('/my-team', async (req, res) => {
       error: 'Kunde inte hämta teaminfo. Försök igen.',
     });
   }
-});
+}
 
-router.post('/teams', async (req, res) => {
+async function createTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     const { name, description, color, memberId } = req.body;
     if (!name) { res.status(400).json({ error: 'Teamnamn krävs' }); return; }
@@ -71,9 +71,9 @@ router.post('/teams', async (req, res) => {
     const { status, data } = await plannixFetch('/api/teams', { method: 'POST', headers: getAuthHeader(req), body: JSON.stringify(req.body) });
     res.status(status).json(data);
   } catch (error: any) { res.status(503).json({ error: 'Kunde inte skapa team.' }); }
-});
+}
 
-router.post('/teams/:id/invite', async (req, res) => {
+async function inviteTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     const { resourceId } = req.body;
     const resource = MOCK_RESOURCES.find(r => r.id === resourceId);
@@ -89,9 +89,9 @@ router.post('/teams/:id/invite', async (req, res) => {
     const { status, data } = await plannixFetch(`/api/teams/${req.params.id}/invite`, { method: 'POST', headers: getAuthHeader(req), body: JSON.stringify(req.body) });
     res.status(status).json(data);
   } catch (error: any) { res.status(503).json({ error: 'Kunde inte skicka inbjudan.' }); }
-});
+}
 
-router.post('/teams/:id/accept', async (req, res) => {
+async function acceptTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     const invite = MOCK_TEAM_INVITES.find(i => i.teamId === req.params.id && i.status === 'pending');
     if (invite) {
@@ -108,9 +108,9 @@ router.post('/teams/:id/accept', async (req, res) => {
     const { status, data } = await plannixFetch(`/api/teams/${req.params.id}/accept`, { method: 'POST', headers: getAuthHeader(req) });
     res.status(status).json(data);
   } catch (error: any) { res.status(503).json({ error: 'Kunde inte acceptera inbjudan.' }); }
-});
+}
 
-router.post('/teams/:id/leave', async (req, res) => {
+async function leaveTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     MOCK_TEAM.members = MOCK_TEAM.members.filter((m: any) => m.resourceId !== MOCK_RESOURCE.id);
     if (MOCK_TEAM.members.length === 0) { MOCK_TEAM.status = 'inactive'; }
@@ -123,9 +123,9 @@ router.post('/teams/:id/leave', async (req, res) => {
     const { status, data } = await plannixFetch(`/api/teams/${req.params.id}/leave`, { method: 'POST', headers: getAuthHeader(req) });
     res.status(status).json(data);
   } catch (error: any) { res.status(503).json({ error: 'Kunde inte lämna teamet.' }); }
-});
+}
 
-router.delete('/teams/:id', async (req, res) => {
+async function deleteTeamHandler(req: Request, res: Response) {
   if (IS_MOCK_MODE) {
     MOCK_TEAM.status = 'inactive';
     MOCK_TEAM.members = [];
@@ -136,7 +136,14 @@ router.delete('/teams/:id', async (req, res) => {
     const { status, data } = await plannixFetch(`/api/teams/${req.params.id}`, { method: 'DELETE', headers: getAuthHeader(req) });
     res.status(status).json(data);
   } catch (error: any) { res.status(503).json({ error: 'Kunde inte ta bort teamet.' }); }
-});
+}
+
+router.get('/my-team', myTeamHandler);
+router.post('/teams', createTeamHandler);
+router.post('/teams/:id/invite', inviteTeamHandler);
+router.post('/teams/:id/accept', acceptTeamHandler);
+router.post('/teams/:id/leave', leaveTeamHandler);
+router.delete('/teams/:id', deleteTeamHandler);
 
 router.get('/resources/search', async (req, res) => {
   if (IS_MOCK_MODE) {
@@ -195,4 +202,12 @@ router.get('/team-orders', async (req, res) => {
   }
 });
 
-export { router as teamsRouter };
+const teamsAliasRouter = Router();
+teamsAliasRouter.get('/my-team', myTeamHandler);
+teamsAliasRouter.post('/', createTeamHandler);
+teamsAliasRouter.post('/:id/invite', inviteTeamHandler);
+teamsAliasRouter.post('/:id/accept', acceptTeamHandler);
+teamsAliasRouter.post('/:id/leave', leaveTeamHandler);
+teamsAliasRouter.delete('/:id', deleteTeamHandler);
+
+export { router as teamsRouter, teamsAliasRouter };

@@ -7,6 +7,7 @@ import http from 'http';
 import QRCode from 'qrcode';
 import { Server as SocketIOServer } from 'socket.io';
 import { mobileRoutes } from './routes/mobile';
+import { teamsAliasRouter } from './routes/mobile/teams';
 import { aiRoutes } from './routes/ai';
 import { plannerRoutes } from './routes/planner';
 import { startWebSocketBridge, stopWebSocketBridge, getBridgeStatus } from './websocketBridge';
@@ -119,10 +120,12 @@ function deprecationHeaders(_req: express.Request, res: express.Response, next: 
 app.use('/api/v1/mobile/ai', aiRoutes);
 app.use('/api/v1/mobile', mobileRoutes);
 app.use('/api/v1/planner', plannerRoutes);
+app.use('/api/v1/teams', teamsAliasRouter);
 
 app.use('/api/mobile/ai', deprecationHeaders, aiRoutes);
 app.use('/api/mobile', deprecationHeaders, mobileRoutes);
 app.use('/api/planner', deprecationHeaders, plannerRoutes);
+app.use('/api/teams', teamsAliasRouter);
 
 app.get('/api/version', (_req, res) => {
   res.json({ current: 'v1', supported: ['v1'], deprecatedUnversioned: true, sunset: '2027-06-01' });

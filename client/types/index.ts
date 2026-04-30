@@ -183,6 +183,8 @@ export interface Order {
   longitude: number;
   what3words?: string;
   scheduledDate: string;
+  scheduledStart?: string;
+  scheduledEnd?: string;
   scheduledStartTime?: string;
   scheduledEndTime?: string;
   scheduledTimeStart?: string;
@@ -314,6 +316,7 @@ export type UserRole = 'owner' | 'admin' | 'planner' | 'technician' | 'user' | '
 export interface Resource {
   id: number | string;
   tenantId?: string;
+  userId?: string | number;
   name: string;
   type?: string;
   role?: UserRole | string;
@@ -411,6 +414,25 @@ export interface MaterialLogEntry {
   unit: string;
   note?: string;
   createdAt: string;
+}
+
+export type OrderMaterialSource = 'work_order_lines' | 'legacy';
+
+export interface OrderMaterial {
+  id?: number | string;
+  orderId?: number | string;
+  articleId?: number | string;
+  articleNumber?: string;
+  articleName?: string;
+  name?: string;
+  quantity: number;
+  unit?: string;
+  unitPrice?: number;
+  note?: string;
+  registeredBy?: string;
+  registeredByResourceId?: string | number;
+  createdAt?: string;
+  source?: OrderMaterialSource;
 }
 
 export interface DaySummary {

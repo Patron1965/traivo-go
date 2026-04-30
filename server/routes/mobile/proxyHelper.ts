@@ -95,9 +95,14 @@ function transformPlannixOrder(raw: any): any {
     what3words: raw.what3words || undefined,
     scheduledDate: raw.scheduledDate ? raw.scheduledDate.split('T')[0] : new Date().toISOString().split('T')[0],
     scheduledTimeStart: raw.scheduledStartTime || undefined,
-    scheduledTimeEnd: undefined,
+    scheduledTimeEnd: raw.scheduledEndTime || undefined,
     scheduledStartTime: raw.scheduledStartTime || undefined,
-    scheduledEndTime: undefined,
+    scheduledEndTime: raw.scheduledEndTime || undefined,
+    scheduledStart: raw.scheduledStart || raw.scheduled_start || undefined,
+    scheduledEnd: raw.scheduledEnd || raw.scheduled_end || undefined,
+    customerNotified: typeof raw.customerNotified === 'boolean'
+      ? raw.customerNotified
+      : (typeof raw.customer_notified === 'boolean' ? raw.customer_notified : undefined),
     title: raw.title || '',
     description: raw.description || '',
     notes: raw.notes || raw.plannedNotes || '',

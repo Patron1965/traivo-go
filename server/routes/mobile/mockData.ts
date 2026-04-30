@@ -1,6 +1,7 @@
 const MOCK_RESOURCE: Record<string, any> = {
   id: 101,
   tenantId: 'plannix-demo',
+  userId: 'user-101',
   name: 'Erik Lindqvist',
   type: 'driver',
   role: 'technician',
@@ -544,6 +545,83 @@ function findMockOrder(idParam: string) {
   return MOCK_ORDERS.find(o => o.id === parseInt(idParam) || o.orderNumber === idParam || o.id.toString() === idParam);
 }
 
+function toIsoDateTime(date?: string, time?: string): string | undefined {
+  if (!date) return undefined;
+  if (!time) return new Date(`${date}T00:00:00.000Z`).toISOString();
+  const t = /^\d{2}:\d{2}$/.test(time) ? `${time}:00` : time;
+  const iso = `${date}T${t}`;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return undefined;
+  return d.toISOString();
+}
+
+function enrichOrderForMobile<T extends Record<string, any>>(order: T): T {
+  if (!order) return order;
+  const start = order.scheduledStart
+    || toIsoDateTime(order.scheduledDate, order.scheduledTimeStart || order.scheduledStartTime);
+  const end = order.scheduledEnd
+    || toIsoDateTime(order.scheduledDate, order.scheduledTimeEnd || order.scheduledEndTime);
+  return {
+    ...order,
+    scheduledStart: start ?? null,
+    scheduledEnd: end ?? null,
+    signatureUrl: order.signatureUrl ?? null,
+    customerNotified: typeof order.customerNotified === 'boolean' ? order.customerNotified : false,
+  } as T;
+}
+
+function getOrderMaterials(orderId: number) {
+  const articleIndex = new Map<string | number, any>();
+  for (const a of MOCK_ARTICLES) {
+    articleIndex.set(a.id, a);
+    if (a.articleNumber) articleIndex.set(a.articleNumber, a);
+  }
+
+  const logged = MOCK_MATERIAL_LOGS
+    .filter(m => m.orderId === orderId)
+    .map(m => {
+      const ref = (m.articleId && articleIndex.get(m.articleId)) || (m.articleNumber && articleIndex.get(m.articleNumber)) || null;
+      return {
+        id: m.id,
+        orderId: m.orderId,
+        articleId: m.articleId ?? ref?.id,
+        articleNumber: m.articleNumber ?? ref?.articleNumber,
+        articleName: m.articleName ?? ref?.name,
+        name: m.articleName ?? ref?.name,
+        quantity: typeof m.quantity === 'number' ? m.quantity : Number(m.quantity) || 0,
+        unit: m.unit ?? ref?.unit,
+        unitPrice: m.unitPrice ?? ref?.unitPrice,
+        note: m.note,
+        registeredBy: m.registeredBy,
+        registeredByResourceId: m.registeredByResourceId,
+        createdAt: m.createdAt,
+        source: 'work_order_lines' as const,
+      };
+    });
+
+  const order = MOCK_ORDERS.find(o => o.id === orderId);
+  const legacyRaw: any[] = Array.isArray(order?.metadata?.materialsUsed) ? order!.metadata!.materialsUsed : [];
+  const legacy = legacyRaw.map((m, idx) => {
+    const ref = (m.articleId && articleIndex.get(m.articleId)) || (m.articleNumber && articleIndex.get(m.articleNumber)) || null;
+    return {
+      id: m.id ?? `legacy-${orderId}-${idx}`,
+      orderId,
+      articleId: m.articleId ?? ref?.id,
+      articleNumber: m.articleNumber ?? ref?.articleNumber,
+      articleName: m.articleName ?? m.name ?? ref?.name,
+      name: m.articleName ?? m.name ?? ref?.name,
+      quantity: typeof m.quantity === 'number' ? m.quantity : Number(m.quantity) || 0,
+      unit: m.unit ?? ref?.unit,
+      unitPrice: m.unitPrice ?? ref?.unitPrice,
+      note: m.note,
+      createdAt: m.createdAt,
+      source: 'legacy' as const,
+    };
+  });
+
+  return [...logged, ...legacy];
+}
+
 export {
   MOCK_RESOURCE,
   MOCK_TOKEN,
@@ -565,6 +643,8 @@ export {
   MOCK_NOTIFICATIONS,
   MOCK_WORK_SESSION as _MOCK_WORK_SESSION_REF,
   findMockOrder,
+  enrichOrderForMobile,
+  getOrderMaterials,
 };
 
 export function setMockWorkSession(val: any) {

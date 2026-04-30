@@ -14,9 +14,13 @@ export interface WorkSession {
   notes?: string;
   totalWorkMinutes: number;
   totalBreakMinutes: number;
+  totalPausedSeconds?: number;
+  entries?: WorkSessionEntry[];
 }
 
 export interface WorkSessionEntry {
+  id?: string;
+  sessionId?: string;
   entryType: 'work' | 'travel' | 'setup' | 'break' | 'rest';
   startTime: string;
   endTime?: string;
@@ -25,6 +29,7 @@ export interface WorkSessionEntry {
   latitude?: number;
   longitude?: number;
   notes?: string;
+  createdAt?: string;
 }
 
 export function useWorkSession() {

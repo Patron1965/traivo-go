@@ -79,17 +79,21 @@ Plannix GO är en React Native/Expo-mobilapp för fältpersonal (förare/teknike
 ### API-endpoints (server/routes/mobile/)
 | Modul | Fil | Endpoints |
 |-------|-----|-----------|
-| Auth | auth.ts | /login, /logout, /me |
-| Ordrar | orders.ts | /my-orders?date=, /orders/:id, /orders/:id/status, /orders/:id/notes |
+| Auth | auth.ts | /login, /logout, /me (returnerar tenantId + userId på resource) |
+| Ordrar | orders.ts | /my-orders?date=, /orders/:id, /orders/:id/status, /orders/:id/notes, /orders/:id/materials (GET) |
 | Synk | sync.ts | /sync, /sync/status |
-| Arbetspass | workSessions.ts | /work-sessions/* |
-| Team | teams.ts | /my-team |
+| Arbetspass | workSessions.ts | /work-sessions/* (svar berikade med startedAt, totalPausedSeconds, entries[]) |
+| Team | teams.ts | /my-team (även tillgänglig som /api/teams/* + /api/v1/teams/* alias utan /mobile) |
 | GPS | misc.ts | /gps, /summary, /weather |
 | Notiser | notifications.ts | /notifications, /notifications/token (WS token exchange) |
 | Routing | routing.ts | Ruttberäkning |
 | Akutjobb | urgentJobs.ts | /urgent-jobs/* |
 | AI | ../ai.ts | /ai/chat, /transcribe, /analyze-image |
 | Config | app.ts | /app-config, /version-check |
+
+**Order-svarsberikning (enrichOrderForMobile):** Alla order-svar (/my-orders, /orders/:id, PATCH /orders/:id/status — både mock och live) inkluderar nu `scheduledStart` (ISO), `scheduledEnd` (ISO), `signatureUrl`, `customerNotified` (bool, default false). Härleds från `scheduledDate + scheduledTimeStart/End` om de inte kommer från upstream.
+
+**OrderMaterial-typ (client/types/index.ts):** GET /orders/:id/materials returnerar `OrderMaterial[]` med `source: 'work_order_lines' | 'legacy'`. Mock kombinerar MOCK_MATERIAL_LOGS + order.metadata.materialsUsed.
 
 ### Statusflöde (Order)
 **Fältförar-flöde (4 steg):**

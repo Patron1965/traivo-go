@@ -782,11 +782,32 @@ export function OrderDetailScreen({ route, navigation }: any) {
               </ThemedText>
             </View>
           ) : null}
-          {order.scheduledTimeStart ? (
+          {(() => {
+            const fmt = (iso?: string | null) => {
+              if (!iso) return null;
+              const d = new Date(iso);
+              if (isNaN(d.getTime())) return null;
+              const hh = String(d.getHours()).padStart(2, '0');
+              const mm = String(d.getMinutes()).padStart(2, '0');
+              return `${hh}:${mm}`;
+            };
+            const startStr = fmt(order.scheduledStart) || order.scheduledTimeStart;
+            const endStr = fmt(order.scheduledEnd) || order.scheduledTimeEnd;
+            if (!startStr) return null;
+            return (
+              <View style={styles.infoRow}>
+                <Feather name="clock" size={16} color={Colors.primary} />
+                <ThemedText variant="body">
+                  {startStr}{endStr ? ` - ${endStr}` : ''} ({formatEstimatedDuration(order.estimatedDuration)})
+                </ThemedText>
+              </View>
+            );
+          })()}
+          {order.signatureUrl ? (
             <View style={styles.infoRow}>
-              <Feather name="clock" size={16} color={Colors.primary} />
-              <ThemedText variant="body">
-                {order.scheduledTimeStart} - {order.scheduledTimeEnd} ({formatEstimatedDuration(order.estimatedDuration)})
+              <Feather name="check-square" size={16} color={Colors.success} />
+              <ThemedText variant="body" color={Colors.textSecondary}>
+                Kundsignatur registrerad
               </ThemedText>
             </View>
           ) : null}

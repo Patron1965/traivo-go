@@ -11,7 +11,8 @@ import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { apiRequest, getApiUrl } from '../lib/query-client';
 import { useResourceProfiles } from '../hooks/useResourceProfiles';
-import type { Article } from '../types';
+import { useAuth } from '../context/AuthContext';
+import type { Article, OrderMaterial } from '../types';
 
 export function MaterialLogScreen({ route, navigation }: any) {
   const styles = useThemedStyles(createMaterialLogStyles);
@@ -20,6 +21,7 @@ export function MaterialLogScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
 
   const { primaryProfile } = useResourceProfiles();
+  const { token } = useAuth();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
@@ -64,6 +66,19 @@ export function MaterialLogScreen({ route, navigation }: any) {
     enabled: debouncedSearch.length > 0,
   });
 
+  const { data: existingMaterials, refetch: refetchMaterials } = useQuery<OrderMaterial[]>({
+    queryKey: ['/api/mobile/orders', orderId, 'materials'],
+    queryFn: async () => {
+      try {
+        const data = await apiRequest('GET', `/api/mobile/orders/${orderId}/materials`, undefined, token);
+        return Array.isArray(data) ? data : [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!orderId,
+  });
+
   const mutation = useMutation({
     mutationFn: (data: any) =>
       apiRequest('POST', `/api/mobile/orders/${orderId}/materials`, data),
@@ -74,6 +89,7 @@ export function MaterialLogScreen({ route, navigation }: any) {
       setNote('');
       setSearch('');
       triggerNotification(NotificationFeedbackType.Success);
+      refetchMaterials();
     },
   });
 
@@ -107,6 +123,36 @@ export function MaterialLogScreen({ route, navigation }: any) {
       <ThemedText variant="heading" style={styles.title}>
         Materiallogg
       </ThemedText>
+
+      {existingMaterials && existingMaterials.length > 0 ? (
+        <>
+          <ThemedText variant="label" style={styles.sectionLabel}>
+            Tidigare loggat
+          </ThemedText>
+          <Card style={styles.previousMaterialsCard}>
+            {existingMaterials.map((m) => (
+              <View key={String(m.id)} style={styles.previousMaterialItem} testID={`row-material-${m.id}`}>
+                <View style={styles.previousMaterialIcon}>
+                  <Feather
+                    name={m.source === 'legacy' ? 'archive' : 'check-circle'}
+                    size={16}
+                    color={m.source === 'legacy' ? Colors.textMuted : Colors.success}
+                  />
+                </View>
+                <View style={styles.previousMaterialInfo}>
+                  <ThemedText variant="body">
+                    {m.articleName || m.name || `Artikel ${m.articleId ?? ''}`}
+                  </ThemedText>
+                  <ThemedText variant="caption" color={Colors.textSecondary}>
+                    {m.quantity} {m.unit ?? ''}
+                    {m.source === 'legacy' ? ' • Tidigare anteckning' : ''}
+                  </ThemedText>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       {orderArticles.length > 0 ? (
         <>
@@ -406,5 +452,22 @@ const createMaterialLogStyles = () => StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.divider,
+  },
+  previousMaterialsCard: {
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  previousMaterialItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  previousMaterialIcon: {
+    width: 24,
+    alignItems: 'center',
+  },
+  previousMaterialInfo: {
+    flex: 1,
   },
 });
