@@ -102,26 +102,6 @@ export function NotificationsScreen({ navigation }: any) {
     setRefreshing(false);
   }, [refetch]);
 
-  React.useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () =>
-        unreadCount > 0 ? (
-          <Pressable
-            onPress={() => markAllReadMutation.mutate()}
-            style={styles.headerBtn}
-            hitSlop={8}
-            testID="button-mark-all-read"
-          >
-            {markAllReadMutation.isPending ? (
-              <ActivityIndicator size="small" color={Colors.primary} />
-            ) : (
-              <ThemedText variant="caption" color={Colors.primary}>Markera alla</ThemedText>
-            )}
-          </Pressable>
-        ) : null,
-    });
-  }, [navigation, unreadCount, markAllReadMutation]);
-
   const renderItem = useCallback(({ item }: { item: AppNotification }) => {
     const config = NOTIFICATION_TYPE_CONFIG[item.type] || NOTIFICATION_TYPE_CONFIG.system;
     const isUnread = !item.read;
@@ -214,9 +194,22 @@ export function NotificationsScreen({ navigation }: any) {
       {unreadCount > 0 ? (
         <View style={[styles.unreadBanner, { marginTop: headerHeight + Spacing.md }]}>
           <Feather name="bell" size={16} color={Colors.primary} />
-          <ThemedText variant="label" color={Colors.primary}>
+          <ThemedText variant="label" color={Colors.primary} style={styles.unreadBannerLabel}>
             {unreadCount} olästa aviseringar
           </ThemedText>
+          <Pressable
+            onPress={() => markAllReadMutation.mutate()}
+            style={styles.markAllBtn}
+            hitSlop={8}
+            disabled={markAllReadMutation.isPending}
+            testID="button-mark-all-read"
+          >
+            {markAllReadMutation.isPending ? (
+              <ActivityIndicator size="small" color={Colors.primary} />
+            ) : (
+              <ThemedText variant="caption" color={Colors.primary}>Markera alla</ThemedText>
+            )}
+          </Pressable>
         </View>
       ) : null}
       <FlatList
@@ -258,10 +251,6 @@ const createNotificationsStyles = () => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: Colors.background,
   },
-  headerBtn: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-  },
   unreadBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -269,6 +258,18 @@ const createNotificationsStyles = () => StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     backgroundColor: Colors.primary + '10',
+  },
+  unreadBannerLabel: {
+    flex: 1,
+  },
+  markAllBtn: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.round,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    minWidth: 96,
+    alignItems: 'center',
   },
   sectionHeader: {
     paddingVertical: Spacing.sm,

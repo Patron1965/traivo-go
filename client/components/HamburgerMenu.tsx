@@ -159,7 +159,6 @@ function HamburgerMenuModal({ visible, onClose }: { visible: boolean; onClose: (
     { id: 'sep2', label: '', icon: 'minus', color: '', bgColor: '', separator: true },
     { id: 'profile', label: 'Min profil', icon: 'user', screen: 'Profile', color: Colors.info, bgColor: Colors.infoLight },
     { id: 'settings', label: 'Inställningar', icon: 'settings', screen: 'Settings', color: '#7B1FA2', bgColor: '#F3E5F5' },
-    { id: 'about', label: 'Om Plannix Go', icon: 'info', screen: 'Settings', color: Colors.info, bgColor: Colors.infoLight },
   ];
 
   if (!isRendered) return null;

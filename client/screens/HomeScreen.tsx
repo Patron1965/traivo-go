@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState, useRef, useEffect, useLayoutEffect } from 'react';
-import { View, ScrollView, Pressable, RefreshControl, Animated } from 'react-native';
+import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
+import { View, ScrollView, RefreshControl, Animated } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
@@ -25,7 +25,6 @@ import { SyncStatusRow } from '../components/home/SyncStatusRow';
 import { TeamPartnerBanner } from '../components/home/TeamPartnerBanner';
 import { BreakSuggestionCard } from '../components/home/BreakSuggestionCard';
 import { TenMinWarningCard } from '../components/home/TenMinWarningCard';
-import { StatisticsButton } from '../components/home/StatisticsButton';
 import { createHomeStyles } from './HomeScreen.styles';
 import { useThemedStyles } from '../context/BrandingContext';
 import { formatWorkTime, computeBreakSuggestion } from './HomeScreen.utils';
@@ -41,7 +40,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   const styles = useThemedStyles(createHomeStyles);
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { user, isOnline, setIsOnline } = useAuth();
+  const { user, isOnline } = useAuth();
 
   const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useQuery<Order[]>({
     queryKey: ['/api/mobile/my-orders'],
@@ -61,12 +60,6 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     refetchInterval: 60000,
   });
 
-  const { data: notifData } = useQuery<{ unreadCount: number }>({
-    queryKey: ['/api/mobile/notifications'],
-    select: (d: { unreadCount?: number }) => ({ unreadCount: d?.unreadCount || 0 }),
-    refetchInterval: 30000,
-  });
-
   const { currentPosition } = useGpsTracking();
   const { partner } = useTeam();
   const pendingCount = useOfflinePendingCount();
@@ -80,30 +73,6 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
       useNativeDriver: true,
     }).start();
   }, [pendingCount, syncBadgeOpacity]);
-
-  const unreadCount = notifData?.unreadCount || 0;
-
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Pressable
-          onPress={() => navigation.navigate('Notifications')}
-          style={styles.headerBellBtn}
-          hitSlop={8}
-          testID="button-notifications"
-        >
-          <Feather name="bell" size={22} color={Colors.text} />
-          {unreadCount > 0 ? (
-            <View style={styles.bellBadge}>
-              <ThemedText variant="caption" color={Colors.textInverse} style={styles.bellBadgeText}>
-                {unreadCount > 9 ? '9+' : unreadCount}
-              </ThemedText>
-            </View>
-          ) : null}
-        </Pressable>
-      ),
-    });
-  }, [navigation, unreadCount]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -222,16 +191,17 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
               <ThemedText variant="heading">
                 Hej, {user?.name?.split(' ')[0] || 'Chaufför'}
               </ThemedText>
-              <Pressable
+              <View
                 style={[styles.onlineToggle, { backgroundColor: isOnline ? '#E8F5E9' : '#FEF2F2', borderColor: isOnline ? '#16A34A' : '#DC2626' }]}
-                onPress={() => setIsOnline(!isOnline)}
-                testID="button-toggle-online"
+                accessibilityRole="text"
+                accessibilityLabel={isOnline ? 'Status: Online' : 'Status: Offline'}
+                testID="status-online-indicator"
               >
                 <View style={[styles.onlineDot, isOnline ? styles.onlineDotActive : styles.onlineDotInactive]} />
                 <ThemedText variant="caption" color={isOnline ? '#16A34A' : '#DC2626'} style={styles.onlineLabel}>
                   {isOnline ? 'Online' : 'Offline'}
                 </ThemedText>
-              </Pressable>
+              </View>
             </View>
           </View>
           {user?.vehicleRegNo ? (
@@ -258,7 +228,6 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
         <TeamPartnerBanner partner={partner} />
         <BreakSuggestionCard breakSuggestion={breakSuggestion} breakDismissed={breakDismissed} setBreakDismissed={setBreakDismissed} />
         <NextOrderCard nextOrder={nextOrder} nextOrderDistance={nextOrderDistance} navigation={navigation} ordersLoading={ordersLoading} activeOrdersLength={activeOrders.length} />
-        <StatisticsButton onPress={() => navigation.navigate('Statistics')} />
         <OrderPreviewList orders={activeOrders} ordersLoading={ordersLoading} navigation={navigation} currentPosition={currentPosition} />
       </ScrollView>
 

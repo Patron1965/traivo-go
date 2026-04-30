@@ -1,7 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '../lib/query-client';
 import { useAuth } from '../context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+interface UnreadCountResponse {
+  unreadCount: number;
+}
 
 const CACHE_KEY = '@notifications_cache';
 const COUNT_CACHE_KEY = '@notifications_unread_count';
@@ -123,7 +128,19 @@ export function useNotifications(): UseNotificationsReturn {
   };
 }
 
+/**
+ * Lightweight unread-count hook backed by React Query so multiple
+ * consumers (header bell, hamburger button, hamburger menu) share
+ * one cached fetch via the query key instead of each spinning up
+ * their own useNotifications instance.
+ */
 export function useUnreadCount(): number {
-  const { unreadCount } = useNotifications();
-  return unreadCount;
+  const { token } = useAuth();
+  const { data } = useQuery<UnreadCountResponse>({
+    queryKey: ['/api/mobile/notifications/unread-count'],
+    enabled: !!token,
+    refetchInterval: 30000,
+    staleTime: 15000,
+  });
+  return data?.unreadCount ?? 0;
 }

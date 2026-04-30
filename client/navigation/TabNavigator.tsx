@@ -9,7 +9,7 @@ import { MapScreen } from '../screens/MapScreen';
 import { TodoScreen, getUncompletedTodoCount } from '../screens/TodoScreen';
 import { DayReportScreen } from '../screens/DayReportScreen';
 import { ScreenErrorBoundary } from '../components/ScreenErrorBoundary';
-import { HamburgerMenuButton } from '../components/HamburgerMenu';
+import { HeaderRightButtons } from '../components/HeaderRightButtons';
 import { useScreenOptions } from '../hooks/useScreenOptions';
 import { useBranding, useThemeColors, useThemedStyles } from '../context/BrandingContext';
 import { Colors, FontSize, Spacing, BorderRadius } from '../constants/theme';
@@ -73,7 +73,7 @@ export function TabNavigator() {
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarLabelStyle: styles.tabBarLabel,
         tabBarItemStyle: styles.tabBarItem,
-        headerRight: () => <HamburgerMenuButton />,
+        headerRight: () => <HeaderRightButtons />,
         headerRightContainerStyle: { paddingRight: Spacing.md },
         tabBarButton: (props) => (
           <Pressable

@@ -24,6 +24,7 @@ import { MyDeviationsScreen } from '../screens/MyDeviationsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AIAssistantScreen } from '../screens/AIAssistantScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { HeaderRightButtons } from '../components/HeaderRightButtons';
 import { UrgentJobModal } from '../components/urgent/UrgentJobModal';
 import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
 import { useUrgentJobSocket } from '../hooks/useUrgentJobSocket';
@@ -104,7 +105,12 @@ export function RootNavigator() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack.Navigator screenOptions={screenOptions}>
+      <Stack.Navigator
+        screenOptions={{
+          ...screenOptions,
+          headerRight: () => <HeaderRightButtons />,
+        }}
+      >
         {user ? (
           hasAccess ? (
             <>
