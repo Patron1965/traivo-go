@@ -18,6 +18,7 @@ import { estimateTravelMinutes, formatTravelTime } from '../lib/travel-time';
 import { openMapNavigation } from '../lib/navigation-links';
 import { formatPrice, formatDuration as formatEstimatedDuration } from '../lib/format';
 import { useGpsTracking } from '../hooks/useGpsTracking';
+import { useTeam } from '../hooks/useTeam';
 import type { Order, OrderStatus, TimeRestriction, SubStep, OrderNote, ImpossibleReason } from '../types';
 import { TIME_RESTRICTION_LABELS, ORDER_STATUS_SEQUENCE, IMPOSSIBLE_REASONS } from '../types';
 
@@ -187,9 +188,68 @@ const ContactInfo = React.memo(function ContactInfo({
   );
 });
 
+type ActionPhase = 'enroute' | 'onsite' | 'finish';
+
+function getPhaseStates(status: OrderStatus): Record<ActionPhase, boolean> {
+  const normalized = status as string;
+  const enrouteStatuses = new Set([
+    'skapad', 'ny', 'planerad', 'planerad_pre', 'planerad_resurs', 'planerad_las',
+    'planned', 'dispatched', 'en_route',
+  ]);
+  const onsiteStatuses = new Set(['on_site', 'in_progress', 'paborjad']);
+  const finishStatuses = new Set([
+    'in_progress', 'paborjad', 'completed', 'utford', 'avslutad', 'fakturerad',
+  ]);
+  return {
+    enroute: enrouteStatuses.has(normalized),
+    onsite: onsiteStatuses.has(normalized),
+    finish: finishStatuses.has(normalized),
+  };
+}
+
+function ActionButton({
+  icon,
+  label,
+  bg,
+  iconColor,
+  onPress,
+  disabled,
+  enabled,
+  testID,
+  loading,
+}: {
+  icon: string;
+  label: string;
+  bg: string;
+  iconColor: string;
+  onPress: () => void;
+  disabled?: boolean;
+  enabled: boolean;
+  testID: string;
+  loading?: boolean;
+}) {
+  const styles = useThemedStyles(createOrderDetailStyles);
+  return (
+    <Pressable
+      style={[styles.actionGridItem, !enabled ? styles.actionGridItemDisabled : null]}
+      onPress={onPress}
+      disabled={disabled || !enabled}
+      testID={testID}
+    >
+      <View style={[styles.actionIconBox, { backgroundColor: bg }]}>
+        {loading ? (
+          <ActivityIndicator size="small" color={iconColor} />
+        ) : (
+          <Feather name={icon as any} size={24} color={iconColor} />
+        )}
+      </View>
+      <ThemedText variant="caption" style={styles.actionLabel}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 const ActionButtons = React.memo(function ActionButtons({
-  orderId,
-  articles,
+  status,
   showCustomerSignOff,
   onDeviation,
   onMaterial,
@@ -201,8 +261,7 @@ const ActionButtons = React.memo(function ActionButtons({
   onSendEta,
   etaSending,
 }: {
-  orderId: number | string;
-  articles: Order['articles'];
+  status: OrderStatus;
   showCustomerSignOff: boolean;
   onDeviation: () => void;
   onMaterial: () => void;
@@ -215,98 +274,110 @@ const ActionButtons = React.memo(function ActionButtons({
   etaSending: boolean;
 }) {
   const styles = useThemedStyles(createOrderDetailStyles);
+  const phases = getPhaseStates(status);
+  // Hide finish row entirely before in_progress / paborjad
+  const showFinishRow = phases.finish || phases.onsite;
   return (
     <Card>
       <ThemedText variant="label" style={styles.sectionLabel}>Åtgärder</ThemedText>
+
+      <ThemedText variant="caption" color={Colors.textMuted} style={styles.actionPhaseLabel}>
+        På väg
+      </ThemedText>
       <View style={styles.actionGrid}>
-        <Pressable
-          style={styles.actionGridItem}
-          onPress={onDeviation}
-          testID="button-report-deviation"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.warningLight }]}>
-            <Feather name="alert-triangle" size={24} color={Colors.warning} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>Avvikelse</ThemedText>
-        </Pressable>
-        <Pressable
-          style={styles.actionGridItem}
-          onPress={onMaterial}
-          testID="button-material-log"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.infoLight }]}>
-            <Feather name="package" size={24} color={Colors.primary} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>Material</ThemedText>
-        </Pressable>
-        <Pressable
-          style={styles.actionGridItem}
-          onPress={onInspection}
-          testID="button-inspection"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.successLight }]}>
-            <Feather name="clipboard" size={24} color={Colors.secondary} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>Inspektion</ThemedText>
-        </Pressable>
-        <Pressable
-          style={styles.actionGridItem}
-          onPress={onCamera}
-          testID="button-camera"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.infoLight }]}>
-            <Feather name="camera" size={24} color={Colors.primaryLight} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>Foto</ThemedText>
-        </Pressable>
-        <Pressable
-          style={styles.actionGridItem}
-          onPress={onSignature}
-          testID="button-signature"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.infoLight }]}>
-            <Feather name="edit-3" size={24} color={Colors.primary} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>Signatur</ThemedText>
-        </Pressable>
-        {showCustomerSignOff ? (
-          <Pressable
-            style={styles.actionGridItem}
-            onPress={onCustomerSignOff}
-            testID="button-customer-signoff"
-          >
-            <View style={[styles.actionIconBox, { backgroundColor: Colors.successLight }]}>
-              <Feather name="file-text" size={24} color={Colors.success} />
-            </View>
-            <ThemedText variant="caption" style={styles.actionLabel}>Kundkvittering</ThemedText>
-          </Pressable>
-        ) : null}
-        <Pressable
-          style={styles.actionGridItem}
+        <ActionButton
+          icon="send"
+          label="ETA SMS"
+          bg={Colors.successLight}
+          iconColor={Colors.success}
           onPress={onSendEta}
           disabled={etaSending}
+          loading={etaSending}
+          enabled={true}
           testID="button-send-eta"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.successLight }]}>
-            {etaSending ? (
-              <ActivityIndicator size="small" color={Colors.success} />
-            ) : (
-              <Feather name="send" size={24} color={Colors.success} />
-            )}
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>ETA SMS</ThemedText>
-        </Pressable>
-        <Pressable
-          style={styles.actionGridItem}
+        />
+        <ActionButton
+          icon="cpu"
+          label="AI Tips"
+          bg={Colors.successLight}
+          iconColor={Colors.secondary}
           onPress={onAiTip}
+          enabled={true}
           testID="button-ai-tip"
-        >
-          <View style={[styles.actionIconBox, { backgroundColor: Colors.successLight }]}>
-            <Feather name="cpu" size={24} color={Colors.secondary} />
-          </View>
-          <ThemedText variant="caption" style={styles.actionLabel}>AI Tips</ThemedText>
-        </Pressable>
+        />
       </View>
+
+      <ThemedText variant="caption" color={Colors.textMuted} style={styles.actionPhaseLabel}>
+        På plats
+      </ThemedText>
+      <View style={styles.actionGrid}>
+        <ActionButton
+          icon="camera"
+          label="Foto"
+          bg={Colors.infoLight}
+          iconColor={Colors.primaryLight}
+          onPress={onCamera}
+          enabled={true}
+          testID="button-camera"
+        />
+        <ActionButton
+          icon="package"
+          label="Material"
+          bg={Colors.infoLight}
+          iconColor={Colors.primary}
+          onPress={onMaterial}
+          enabled={true}
+          testID="button-material-log"
+        />
+        <ActionButton
+          icon="clipboard"
+          label="Inspektion"
+          bg={Colors.successLight}
+          iconColor={Colors.secondary}
+          onPress={onInspection}
+          enabled={true}
+          testID="button-inspection"
+        />
+        <ActionButton
+          icon="alert-triangle"
+          label="Avvikelse"
+          bg={Colors.warningLight}
+          iconColor={Colors.warning}
+          onPress={onDeviation}
+          enabled={true}
+          testID="button-report-deviation"
+        />
+      </View>
+
+      {showFinishRow ? (
+        <>
+          <ThemedText variant="caption" color={Colors.textMuted} style={styles.actionPhaseLabel}>
+            Avslut
+          </ThemedText>
+          <View style={styles.actionGrid}>
+            <ActionButton
+              icon="edit-3"
+              label="Signatur"
+              bg={Colors.infoLight}
+              iconColor={Colors.primary}
+              onPress={onSignature}
+              enabled={phases.finish}
+              testID="button-signature"
+            />
+            {showCustomerSignOff ? (
+              <ActionButton
+                icon="file-text"
+                label="Kundkvittering"
+                bg={Colors.successLight}
+                iconColor={Colors.success}
+                onPress={onCustomerSignOff}
+                enabled={phases.finish}
+                testID="button-customer-signoff"
+              />
+            ) : null}
+          </View>
+        </>
+      ) : null}
     </Card>
   );
 });
@@ -326,6 +397,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const [selectedReason, setSelectedReason] = useState<ImpossibleReason | null>(null);
   const [impossibleText, setImpossibleText] = useState('');
   const { currentPosition } = useGpsTracking();
+  const { partner } = useTeam();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [showAllTimeEntries, setShowAllTimeEntries] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -638,6 +710,24 @@ export function OrderDetailScreen({ route, navigation }: any) {
                 <ThemedText variant="caption" color={Colors.success}>Kund notifierad</ThemedText>
               </View>
             ) : null}
+            {partner ? (
+              <Pressable
+                style={styles.partnerChip}
+                onPress={() => navigation.navigate('Team')}
+                testID="chip-team-partner"
+                accessibilityRole="button"
+                accessibilityLabel={`Teampartner: ${partner.name}`}
+              >
+                <View style={styles.partnerAvatar}>
+                  <ThemedText variant="caption" color={Colors.textInverse} style={styles.partnerAvatarText}>
+                    {(partner.name || '?').charAt(0).toUpperCase()}
+                  </ThemedText>
+                </View>
+                <ThemedText variant="caption" color={Colors.secondary} style={styles.partnerName}>
+                  {(partner.name || '').split(' ')[0]}
+                </ThemedText>
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
@@ -903,8 +993,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
         </Card>
 
         <ActionButtons
-          orderId={order.id}
-          articles={order.articles}
+          status={order.status}
           showCustomerSignOff={order.status === 'in_progress' || order.status === 'paborjad' || order.status === 'completed' || order.status === 'utford'}
           onDeviation={handleNavigateDeviation}
           onMaterial={handleNavigateMaterial}
@@ -1287,6 +1376,34 @@ const createOrderDetailStyles = () => StyleSheet.create({
     paddingVertical: 3,
     borderRadius: BorderRadius.sm,
   },
+  partnerChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 6,
+    backgroundColor: Colors.secondary + '15',
+    paddingLeft: 3,
+    paddingRight: 8,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.round,
+    borderWidth: 1,
+    borderColor: Colors.secondary + '30',
+  },
+  partnerAvatar: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.secondary,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
+  },
+  partnerAvatarText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    lineHeight: 12,
+  },
+  partnerName: {
+    fontFamily: 'Inter_600SemiBold',
+  },
   execCodesRow: {
     flexDirection: 'row',
     gap: 4,
@@ -1526,12 +1643,24 @@ const createOrderDetailStyles = () => StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.md,
+    marginBottom: Spacing.md,
   },
   actionGridItem: {
     alignItems: 'center',
     gap: Spacing.xs,
     width: '28%',
     minWidth: 80,
+  },
+  actionGridItemDisabled: {
+    opacity: 0.4,
+  },
+  actionPhaseLabel: {
+    marginTop: Spacing.xs,
+    marginBottom: Spacing.xs,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 11,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   actionIconBox: {
     width: 56,

@@ -29,6 +29,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { HeaderRightButtons } from '../components/HeaderRightButtons';
 import { UrgentJobModal } from '../components/urgent/UrgentJobModal';
 import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
+import { VoiceFab } from '../components/VoiceFab';
 import { useUrgentJobSocket } from '../hooks/useUrgentJobSocket';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
@@ -248,6 +249,7 @@ export function RootNavigator() {
       </Stack.Navigator>
       <UrgentJobBanner />
       <UrgentJobModal />
+      <VoiceFab />
     </View>
   );
 }

@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react'
 import { View, ScrollView, RefreshControl, Animated } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
 import { useAuth } from '../context/AuthContext';
@@ -14,8 +14,6 @@ import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
 import { useOfflinePendingCount } from '../hooks/useOfflineSync';
 import { useDisruptionMonitor } from '../hooks/useDisruptionMonitor';
-import { useVoiceCommands } from '../hooks/useVoiceCommands';
-import { VoiceCommandOverlay } from '../components/home/VoiceCommandOverlay';
 import { WorkTimeCard } from '../components/home/WorkTimeCard';
 import { NextOrderCard } from '../components/home/NextOrderCard';
 import { OrderPreviewList } from '../components/home/OrderPreviewList';
@@ -160,8 +158,15 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     return null;
   }, [orders]);
 
-  const queryClient = useQueryClient();
-  const voice = useVoiceCommands({ navigation, activeOrders, isOnline, queryClient });
+  // Determine which zones have content to render
+  const hasJustNow = !!nextOrder || !!timeSummary || (tenMinWarning && !tenMinWarningDismissed);
+  const hasIdag = totalCount > 0 || !!taskSummary || activeOrders.length > 0;
+  const hasNotices =
+    pendingCount > 0 ||
+    (carryOverOrders.length > 0 && !carryOverDismissed) ||
+    (breakSuggestion && !breakDismissed) ||
+    !!partner ||
+    (weather?.warnings && weather.warnings.length > 0);
 
   return (
     <View style={styles.outerContainer}>
@@ -212,46 +217,79 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
           ) : null}
         </View>
 
-        <SyncStatusRow pendingCount={pendingCount} syncBadgeOpacity={syncBadgeOpacity} />
-        <ProgressCard completedCount={completedCount} totalCount={totalCount} progress={progress} summary={summary} lockedCount={lockedCount} />
-        <CarryOverBanner carryOverOrders={carryOverOrders} carryOverDismissed={carryOverDismissed} setCarryOverDismissed={setCarryOverDismissed} carryOverMutation={carryOverMutation} carryOverError={carryOverError} />
-
-        {taskSummary ? (
-          <View style={styles.taskSummaryBadge}>
-            <Feather name="clipboard" size={14} color={Colors.primary} />
-            <ThemedText variant="caption" color={Colors.primary}>{taskSummary}</ThemedText>
+        {/* Zone 1: Just nu */}
+        {hasJustNow ? (
+          <View style={styles.section} testID="section-justnu">
+            <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
+              JUST NU
+            </ThemedText>
+            <NextOrderCard
+              nextOrder={nextOrder}
+              nextOrderDistance={nextOrderDistance}
+              navigation={navigation}
+              ordersLoading={ordersLoading}
+              activeOrdersLength={activeOrders.length}
+            />
+            <WorkTimeCard timeSummary={timeSummary} formatWorkTime={formatWorkTime} />
+            <TenMinWarningCard
+              tenMinWarning={tenMinWarning}
+              tenMinWarningDismissed={tenMinWarningDismissed}
+              setTenMinWarningDismissed={setTenMinWarningDismissed}
+            />
           </View>
         ) : null}
 
-        <TenMinWarningCard tenMinWarning={tenMinWarning} tenMinWarningDismissed={tenMinWarningDismissed} setTenMinWarningDismissed={setTenMinWarningDismissed} />
-        <WorkTimeCard timeSummary={timeSummary} formatWorkTime={formatWorkTime} />
-        <TeamPartnerBanner partner={partner} />
-        <BreakSuggestionCard breakSuggestion={breakSuggestion} breakDismissed={breakDismissed} setBreakDismissed={setBreakDismissed} />
-        <NextOrderCard nextOrder={nextOrder} nextOrderDistance={nextOrderDistance} navigation={navigation} ordersLoading={ordersLoading} activeOrdersLength={activeOrders.length} />
-        <OrderPreviewList orders={activeOrders} ordersLoading={ordersLoading} navigation={navigation} currentPosition={currentPosition} />
-      </ScrollView>
+        {/* Zone 2: Idag */}
+        {hasIdag ? (
+          <View style={styles.section} testID="section-idag">
+            <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
+              IDAG
+            </ThemedText>
+            <ProgressCard
+              completedCount={completedCount}
+              totalCount={totalCount}
+              progress={progress}
+              summary={summary}
+              lockedCount={lockedCount}
+            />
+            {taskSummary ? (
+              <View style={styles.taskSummaryBadge}>
+                <Feather name="clipboard" size={14} color={Colors.primary} />
+                <ThemedText variant="caption" color={Colors.primary}>{taskSummary}</ThemedText>
+              </View>
+            ) : null}
+            <OrderPreviewList
+              orders={activeOrders}
+              ordersLoading={ordersLoading}
+              navigation={navigation}
+              currentPosition={currentPosition}
+            />
+          </View>
+        ) : null}
 
-      <VoiceCommandOverlay
-        voiceRecording={voice.voiceRecording}
-        voiceProcessing={voice.voiceProcessing}
-        voiceFeedback={voice.voiceFeedback}
-        voiceOverlayVisible={voice.voiceOverlayVisible}
-        voiceTranscript={voice.voiceTranscript}
-        voiceError={voice.voiceError}
-        offlineQuickActions={voice.offlineQuickActions}
-        pulseAnim={voice.pulseAnim}
-        overlayPulseAnim={voice.overlayPulseAnim}
-        tabBarHeight={tabBarHeight}
-        handleVoiceCommand={voice.handleVoiceCommand}
-        stopVoiceRecording={voice.stopVoiceRecording}
-        retryVoiceCommand={voice.retryVoiceCommand}
-        executeVoiceAction={voice.executeVoiceAction}
-        setVoiceOverlayVisible={voice.setVoiceOverlayVisible}
-        setVoiceError={voice.setVoiceError}
-        setOfflineQuickActions={voice.setOfflineQuickActions}
-        silenceTimerRef={voice.silenceTimerRef}
-        HELP_TEXT={voice.HELP_TEXT}
-      />
+        {/* Zone 3: Notiser */}
+        {hasNotices ? (
+          <View style={styles.section} testID="section-notiser">
+            <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
+              NOTISER
+            </ThemedText>
+            <SyncStatusRow pendingCount={pendingCount} syncBadgeOpacity={syncBadgeOpacity} />
+            <CarryOverBanner
+              carryOverOrders={carryOverOrders}
+              carryOverDismissed={carryOverDismissed}
+              setCarryOverDismissed={setCarryOverDismissed}
+              carryOverMutation={carryOverMutation}
+              carryOverError={carryOverError}
+            />
+            <BreakSuggestionCard
+              breakSuggestion={breakSuggestion}
+              breakDismissed={breakDismissed}
+              setBreakDismissed={setBreakDismissed}
+            />
+            <TeamPartnerBanner partner={partner} />
+          </View>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }

@@ -13,6 +13,18 @@ export const createHomeStyles = () => StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     gap: Spacing.sm,
   },
+  section: {
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  sectionLabel: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 11,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+    marginLeft: 2,
+  },
   greeting: {
     flexDirection: 'row',
     justifyContent: 'space-between',
