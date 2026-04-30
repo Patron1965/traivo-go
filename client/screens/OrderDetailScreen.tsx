@@ -327,6 +327,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const [impossibleText, setImpossibleText] = useState('');
   const { currentPosition } = useGpsTracking();
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [showAllTimeEntries, setShowAllTimeEntries] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { data: order, isLoading } = useQuery<Order>({
@@ -925,73 +926,109 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </View>
         ) : null}
 
-        {timeEntries && timeEntries.length > 0 ? (
-          <Card>
-            <ThemedText variant="label" style={styles.sectionLabel}>Tidrapport</ThemedText>
+        {timeEntries && timeEntries.length > 0 ? (() => {
+          const MIN_VISIBLE_SECONDS = 60;
+          const visibleEntries = showAllTimeEntries
+            ? timeEntries
+            : timeEntries.filter(e => e.endedAt === null || (e.durationSeconds || 0) >= MIN_VISIBLE_SECONDS);
+          const hiddenCount = timeEntries.length - visibleEntries.length;
+          const statusTotals = (['travel', 'on_site', 'working'] as const).map(status => {
+            const matching = timeEntries.filter(e => e.status === status);
+            const total = matching.reduce((sum, e) => {
+              if (e.durationSeconds != null) return sum + e.durationSeconds;
+              if (e.endedAt === null) return sum + elapsedSeconds;
+              return sum;
+            }, 0);
+            const hasActive = matching.some(e => e.endedAt === null);
+            const hasAny = matching.length > 0;
+            return { status, total, hasActive, hasAny };
+          }).filter(s => s.hasAny);
 
-            {isFinished ? (
-              <View style={styles.timeBreakdownRow}>
-                {(['travel', 'on_site', 'working'] as const).map(status => {
-                  const total = timeEntries
-                    .filter(e => e.status === status)
-                    .reduce((sum, e) => sum + (e.durationSeconds || 0), 0);
-                  return total > 0 ? (
+          return (
+            <Card>
+              <ThemedText variant="label" style={styles.sectionLabel}>Tidrapport</ThemedText>
+
+              {statusTotals.length > 0 ? (
+                <View style={styles.timeBreakdownRow}>
+                  {statusTotals.map(({ status, total, hasActive }) => (
                     <View key={status} style={styles.timeBreakdownItem}>
-                      <View style={[styles.timeBreakdownDot, { backgroundColor: TIME_STATUS_COLORS[status] }]} />
+                      <View style={[styles.timeBreakdownDot, { backgroundColor: TIME_STATUS_COLORS[status] }, hasActive ? styles.timelineDotActive : null]} />
                       <ThemedText variant="caption" color={Colors.textSecondary}>
                         {TIME_STATUS_LABELS[status]}
+                        {hasActive ? ' • pågår' : ''}
                       </ThemedText>
                       <ThemedText variant="subheading" color={TIME_STATUS_COLORS[status]}>
                         {formatDurationShort(total)}
                       </ThemedText>
                     </View>
-                  ) : null;
-                })}
-              </View>
-            ) : null}
+                  ))}
+                </View>
+              ) : null}
 
-            <View style={styles.timelineContainer}>
-              {timeEntries.map((entry, index) => {
-                const duration = entry.durationSeconds != null
-                  ? entry.durationSeconds
-                  : (entry.endedAt === null ? elapsedSeconds : 0);
-                const startTime = new Date(entry.startedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
-                const endTime = entry.endedAt
-                  ? new Date(entry.endedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
-                  : null;
-                const color = TIME_STATUS_COLORS[entry.status] || Colors.primary;
-                const isActive = entry.endedAt === null;
+              {visibleEntries.length > 0 ? (
+                <View style={styles.timelineContainer}>
+                  {visibleEntries.map((entry, index) => {
+                    const duration = entry.durationSeconds != null
+                      ? entry.durationSeconds
+                      : (entry.endedAt === null ? elapsedSeconds : 0);
+                    const startTime = new Date(entry.startedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+                    const endTime = entry.endedAt
+                      ? new Date(entry.endedAt).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+                      : null;
+                    const color = TIME_STATUS_COLORS[entry.status] || Colors.primary;
+                    const isActive = entry.endedAt === null;
 
-                return (
-                  <View key={entry.id} style={styles.timelineRow}>
-                    <View style={styles.timelineLeft}>
-                      <View style={[styles.timelineDot, { backgroundColor: color }, isActive ? styles.timelineDotActive : null]} />
-                      {index < timeEntries.length - 1 ? (
-                        <View style={[styles.timelineLine, { backgroundColor: color }]} />
-                      ) : null}
-                    </View>
-                    <View style={styles.timelineContent}>
-                      <View style={styles.timelineHeader}>
-                        <ThemedText variant="caption" style={{ fontFamily: 'Inter_600SemiBold', flex: 1 }}>
-                          {TIME_STATUS_LABELS[entry.status] || entry.status}
-                          {isActive ? (
-                            <ThemedText variant="caption" color={color}> (pågår)</ThemedText>
+                    return (
+                      <View key={entry.id} style={styles.timelineRow}>
+                        <View style={styles.timelineLeft}>
+                          <View style={[styles.timelineDot, { backgroundColor: color }, isActive ? styles.timelineDotActive : null]} />
+                          {index < visibleEntries.length - 1 ? (
+                            <View style={[styles.timelineLine, { backgroundColor: color }]} />
                           ) : null}
-                        </ThemedText>
-                        <ThemedText variant="caption" color={Colors.textMuted} style={{ marginHorizontal: Spacing.xs }}>
-                          {startTime}{endTime ? ` – ${endTime}` : ''}
-                        </ThemedText>
-                        <ThemedText variant="caption" color={isActive ? color : Colors.textSecondary} style={{ fontFamily: 'Inter_600SemiBold', minWidth: 44, textAlign: 'right' }}>
-                          {isActive ? formatDuration(duration) : formatDurationShort(duration)}
-                        </ThemedText>
+                        </View>
+                        <View style={styles.timelineContent}>
+                          <View style={styles.timelineHeader}>
+                            <ThemedText variant="caption" style={{ fontFamily: 'Inter_600SemiBold', flex: 1 }}>
+                              {TIME_STATUS_LABELS[entry.status] || entry.status}
+                              {isActive ? (
+                                <ThemedText variant="caption" color={color}> (pågår)</ThemedText>
+                              ) : null}
+                            </ThemedText>
+                            <ThemedText variant="caption" color={Colors.textMuted} style={{ marginHorizontal: Spacing.xs }}>
+                              {startTime}{endTime ? ` – ${endTime}` : ''}
+                            </ThemedText>
+                            <ThemedText variant="caption" color={isActive ? color : Colors.textSecondary} style={{ fontFamily: 'Inter_600SemiBold', minWidth: 44, textAlign: 'right' }}>
+                              {isActive ? formatDuration(duration) : formatDurationShort(duration)}
+                            </ThemedText>
+                          </View>
+                        </View>
                       </View>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        ) : null}
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              {hiddenCount > 0 || showAllTimeEntries ? (
+                <Pressable
+                  onPress={() => setShowAllTimeEntries(v => !v)}
+                  style={styles.timeToggleRow}
+                  testID="button-toggle-time-entries"
+                >
+                  <Feather
+                    name={showAllTimeEntries ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={Colors.primary}
+                  />
+                  <ThemedText variant="caption" color={Colors.primary} style={{ fontFamily: 'Inter_600SemiBold' }}>
+                    {showAllTimeEntries
+                      ? 'Visa endast viktiga'
+                      : `Visa fullständig historik (${hiddenCount} korta poster)`}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </Card>
+          );
+        })() : null}
       </ScrollView>
 
       {!isFinished && !order.isLocked ? (
@@ -1795,5 +1832,15 @@ const createOrderDetailStyles = () => StyleSheet.create({
   timelineHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  timeToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    marginTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
   },
 });
