@@ -226,7 +226,7 @@ export function ProfileScreen() {
         </Card>
       ) : null}
 
-      <Pressable onPress={() => navigation.navigate('Team')} testID="button-team-section">
+      <Pressable onPress={() => navigation.navigate('MainTabs', { screen: 'TeamTab' })} testID="button-team-section">
         <Card style={styles.profilesCard}>
           <View style={styles.profilesHeader}>
             <Feather name="users" size={16} color={Colors.secondary} />
@@ -342,16 +342,6 @@ export function ProfileScreen() {
               <Feather name="alert-triangle" size={16} color="#E67E22" />
             </View>
             <ThemedText variant="body">Mina avvikelser</ThemedText>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-        <View style={styles.divider} />
-        <Pressable style={styles.menuItem} onPress={() => navigation.navigate('RouteFeedback')} testID="button-route-feedback">
-          <View style={styles.menuLeft}>
-            <View style={[styles.menuIcon, { backgroundColor: '#FFF8E1' }]}>
-              <Feather name="star" size={16} color={Colors.warning} />
-            </View>
-            <ThemedText variant="body">Ruttbetyg</ThemedText>
           </View>
           <Feather name="chevron-right" size={18} color={Colors.textMuted} />
         </Pressable>

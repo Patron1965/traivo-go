@@ -3,7 +3,7 @@ import { View, TextInput, Pressable, StyleSheet, Platform, Animated, ActivityInd
 import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
@@ -45,7 +45,7 @@ export async function getUncompletedTodoCount(): Promise<number> {
 export function TodoScreen() {
   const s = useThemedStyles(createTodoStyles);
   const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
+  const insets = useSafeAreaInsets();
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -298,7 +298,7 @@ export function TodoScreen() {
           data={listData}
           renderItem={renderItem}
           estimatedItemSize={64}
-          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: tabBarHeight + Spacing.xl }}
+          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
           keyExtractor={(item) => 'type' in item ? 'divider' : (item as TodoItem).id}
         />
       )}

@@ -155,7 +155,6 @@ function HamburgerMenuModal({ visible, onClose }: { visible: boolean; onClose: (
     { id: 'statistics', label: 'Statistik', icon: 'bar-chart-2', screen: 'Statistics', color: Colors.primary, bgColor: Colors.primaryLight + '20' },
     { id: 'customerReports', label: 'Kundrapporter', icon: 'file-text', screen: 'CustomerReports', color: Colors.success, bgColor: '#E8F5E9' },
     { id: 'deviations', label: 'Mina avvikelser', icon: 'alert-triangle', screen: 'MyDeviations', color: '#E67E22', bgColor: '#FFF3E0' },
-    { id: 'routeFeedback', label: 'Ruttbetyg', icon: 'star', screen: 'RouteFeedback', color: Colors.warning, bgColor: '#FFF8E1' },
     { id: 'sep2', label: '', icon: 'minus', color: '', bgColor: '', separator: true },
     { id: 'profile', label: 'Min profil', icon: 'user', screen: 'Profile', color: Colors.info, bgColor: Colors.infoLight },
     { id: 'settings', label: 'Inställningar', icon: 'settings', screen: 'Settings', color: '#7B1FA2', bgColor: '#F3E5F5' },

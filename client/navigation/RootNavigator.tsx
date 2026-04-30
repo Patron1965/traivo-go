@@ -7,6 +7,8 @@ import { TabNavigator } from './TabNavigator';
 import { LoginScreen } from '../screens/LoginScreen';
 import { UnauthorizedScreen } from '../screens/UnauthorizedScreen';
 import { OrderDetailScreen } from '../screens/OrderDetailScreen';
+import { TodoScreen } from '../screens/TodoScreen';
+import { DayReportScreen } from '../screens/DayReportScreen';
 import { ReportDeviationScreen } from '../screens/ReportDeviationScreen';
 import { MaterialLogScreen } from '../screens/MaterialLogScreen';
 import { CameraCaptureScreen } from '../screens/CameraCaptureScreen';
@@ -178,6 +180,16 @@ export function RootNavigator() {
               name="Team"
               component={TeamScreen}
               options={{ headerTitle: 'Mitt team' }}
+            />
+            <Stack.Screen
+              name="Todo"
+              component={TodoScreen}
+              options={{ headerTitle: 'Att göra' }}
+            />
+            <Stack.Screen
+              name="DayReport"
+              component={DayReportScreen}
+              options={{ headerTitle: 'Dagsrapport' }}
             />
             <Stack.Screen
               name="CustomerReports"

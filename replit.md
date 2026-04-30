@@ -56,8 +56,9 @@ Plannix GO är en React Native/Expo-mobilapp för fältpersonal (förare/teknike
 | Team | TeamScreen.tsx | Teamöversikt |
 | Mina avvikelser | MyDeviationsScreen.tsx | Historik över rapporterade avvikelser |
 | Kundrapporter | CustomerReportsScreen.tsx | Kundrapporter |
-| Att göra | TodoScreen.tsx | Personlig att-göra-lista (AsyncStorage, offline) |
-| Dagsrapport | DayReportScreen.tsx | Sammanfattning av dagens arbete med dela-funktion |
+| Att göra | TodoScreen.tsx | Personlig att-göra-lista (AsyncStorage, offline) — push från Mer |
+| Dagsrapport | DayReportScreen.tsx | Sammanfattning av dagens arbete med dela-funktion + CTA "Betygsätt rutten" — push från Mer |
+| Mer | MoreScreen.tsx | Sektionerad meny: Mitt arbete, Verktyg, Konto. Tab-fliken som ersätter hamburgermenyn. |
 | Aviseringar | NotificationsScreen.tsx | Push-aviseringar |
 | Inställningar | SettingsScreen.tsx | Appinställningar |
 | Login | LoginScreen.tsx | Inloggning |

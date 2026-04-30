@@ -6,8 +6,9 @@ import { Feather } from '@expo/vector-icons';
 import { HomeScreen } from '../screens/HomeScreen';
 import { OrdersScreen } from '../screens/OrdersScreen';
 import { MapScreen } from '../screens/MapScreen';
-import { TodoScreen, getUncompletedTodoCount } from '../screens/TodoScreen';
-import { DayReportScreen } from '../screens/DayReportScreen';
+import { TeamScreen } from '../screens/TeamScreen';
+import { MoreScreen } from '../screens/MoreScreen';
+import { getUncompletedTodoCount } from '../screens/TodoScreen';
 import { ScreenErrorBoundary } from '../components/ScreenErrorBoundary';
 import { HeaderRightButtons } from '../components/HeaderRightButtons';
 import { useScreenOptions } from '../hooks/useScreenOptions';
@@ -40,26 +41,16 @@ function TabIcon({ name, color, focused }: { name: string; color: string; focuse
   );
 }
 
-function TodoBadgeWrapper({ children }: { children: React.ReactNode }) {
-  const [count, setCount] = useState(0);
-  useFocusEffect(
-    useCallback(() => {
-      getUncompletedTodoCount().then(setCount);
-    }, [])
-  );
-  return <>{children}</>;
-}
-
 export function TabNavigator() {
   const styles = useThemedStyles(createTabStyles);
   const screenOptions = useScreenOptions();
   const themeColors = useThemeColors();
-  const [todoBadge, setTodoBadge] = useState<number>(0);
+  const [moreBadge, setMoreBadge] = useState<number>(0);
 
   useFocusEffect(
     useCallback(() => {
-      getUncompletedTodoCount().then(setTodoBadge);
-      const interval = setInterval(() => getUncompletedTodoCount().then(setTodoBadge), 5000);
+      getUncompletedTodoCount().then(setMoreBadge);
+      const interval = setInterval(() => getUncompletedTodoCount().then(setMoreBadge), 5000);
       return () => clearInterval(interval);
     }, [])
   );
@@ -109,19 +100,6 @@ export function TabNavigator() {
         }}
       />
       <Tab.Screen
-        name="TodoTab"
-        component={TodoScreen}
-        options={{
-          headerTitle: 'Att göra',
-          tabBarLabel: 'Att göra',
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="list" color={color} focused={focused} />
-          ),
-          tabBarBadge: todoBadge > 0 ? todoBadge : undefined,
-          tabBarBadgeStyle: styles.todoBadge,
-        }}
-      />
-      <Tab.Screen
         name="MapTab"
         options={{
           headerTitle: 'Karta',
@@ -138,14 +116,27 @@ export function TabNavigator() {
         )}
       </Tab.Screen>
       <Tab.Screen
-        name="ReportTab"
-        component={DayReportScreen}
+        name="TeamTab"
+        component={TeamScreen}
         options={{
-          headerTitle: 'Rapport',
-          tabBarLabel: 'Rapport',
+          headerTitle: 'Mitt team',
+          tabBarLabel: 'Team',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon name="file-text" color={color} focused={focused} />
+            <TabIcon name="users" color={color} focused={focused} />
           ),
+        }}
+      />
+      <Tab.Screen
+        name="MoreTab"
+        component={MoreScreen}
+        options={{
+          headerTitle: 'Mer',
+          tabBarLabel: 'Mer',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="more-horizontal" color={color} focused={focused} />
+          ),
+          tabBarBadge: moreBadge > 0 ? moreBadge : undefined,
+          tabBarBadgeStyle: styles.moreBadge,
         }}
       />
     </Tab.Navigator>
@@ -188,7 +179,7 @@ const createTabStyles = () => StyleSheet.create({
   tabIconWrapActive: {
     backgroundColor: Colors.infoLight,
   },
-  todoBadge: {
+  moreBadge: {
     backgroundColor: '#F97316',
     fontSize: 10,
     fontWeight: '700',

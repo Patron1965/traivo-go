@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { View, ScrollView, Pressable, Share, StyleSheet } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { ThemedText } from '../components/ThemedText';
@@ -80,7 +81,8 @@ function statusIcon(status: string): { name: string; color: string } {
 export function DayReportScreen() {
   const s = useThemedStyles(createDayReportStyles);
   const headerHeight = useHeaderHeight();
-  const tabBarHeight = useBottomTabBarHeight();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<any>();
   const today = new Date().toISOString().split('T')[0];
 
   const { data: orders } = useQuery<Order[]>({
@@ -156,7 +158,7 @@ export function DayReportScreen() {
   return (
     <ScrollView
       style={s.container}
-      contentContainerStyle={{ paddingTop: headerHeight + Spacing.sm, paddingBottom: tabBarHeight + Spacing.xl, paddingHorizontal: Spacing.lg }}
+      contentContainerStyle={{ paddingTop: headerHeight + Spacing.sm, paddingBottom: insets.bottom + Spacing.xl, paddingHorizontal: Spacing.lg }}
       testID="screen-DayReport"
     >
       <View style={s.headerRow}>
@@ -244,6 +246,27 @@ export function DayReportScreen() {
               );
             })}
           </CollapsibleSection>
+
+          {stats.finished.length >= 1 ? (
+            <Pressable
+              style={s.routeFeedbackCta}
+              onPress={() => navigation.navigate('RouteFeedback')}
+              testID="button-rate-route"
+            >
+              <View style={s.routeFeedbackIcon}>
+                <Feather name="star" size={20} color={Colors.warning} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <ThemedText variant="label" color={Colors.text} style={{ fontWeight: '700' }}>
+                  Betygsätt dagens rutt
+                </ThemedText>
+                <ThemedText variant="caption" color={Colors.textSecondary}>
+                  Hjälp oss förbättra framtida ruttplanering
+                </ThemedText>
+              </View>
+              <Feather name="chevron-right" size={20} color={Colors.textMuted} />
+            </Pressable>
+          ) : null}
         </>
       )}
     </ScrollView>
@@ -310,5 +333,25 @@ const createDayReportStyles = () => StyleSheet.create({
   jobBadges: {
     flexDirection: 'row',
     gap: Spacing.xs,
+  },
+  routeFeedbackCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.warning + '40',
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    marginTop: Spacing.lg,
+  },
+  routeFeedbackIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFF8E1',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
