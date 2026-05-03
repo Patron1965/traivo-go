@@ -18,13 +18,20 @@ const IMPOSSIBLE_STATUSES = ['impossible', 'failed'];
 const PLANNED_STATUSES = ['ny', 'skapad', 'planerad', 'planerad_pre', 'planerad_resurs', 'planerad_las', 'planned', 'dispatched', 'deferred'];
 const IN_PROGRESS_STATUSES = ['paborjad', 'in_progress', 'on_site', 'en_route'];
 
-function StatusSummaryChip({ label, count, color, testID }: { label: string; count: number; color: string; testID: string }) {
+function StatusSummaryChip({ label, count, color, testID, active, onPress }: { label: string; count: number; color: string; testID: string; active?: boolean; onPress?: () => void }) {
+  const bg = active ? color + '22' : Colors.surface;
+  const border = active ? color : Colors.border;
   return (
-    <View style={ssc.chip} testID={testID}>
+    <Pressable
+      style={[ssc.chip, { backgroundColor: bg, borderColor: border, borderWidth: active ? 2 : 1 }]}
+      testID={testID}
+      onPress={onPress}
+      accessibilityState={{ selected: !!active }}
+    >
       <View style={[ssc.dot, { backgroundColor: color }]} />
-      <ThemedText variant="caption" color={Colors.textSecondary} style={ssc.label}>{label}</ThemedText>
+      <ThemedText variant="caption" color={active ? Colors.text : Colors.textSecondary} style={ssc.label}>{label}</ThemedText>
       <ThemedText variant="label" color={Colors.text} style={ssc.count}>{count}</ThemedText>
-    </View>
+    </Pressable>
   );
 }
 
@@ -36,10 +43,7 @@ const ssc = StyleSheet.create({
     gap: 2,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.xs,
-    backgroundColor: Colors.surface,
     borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   dot: { width: 8, height: 8, borderRadius: 4, marginBottom: 2 },
   label: { fontSize: 11, textAlign: 'center' },
@@ -81,16 +85,23 @@ const sb = StyleSheet.create({
   value: { fontWeight: '700', fontSize: FontSize.md },
 });
 
-function CollapsibleSection({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+function CollapsibleSection({ title, icon, children, defaultOpen, openKey, badge }: { title: string; icon: string; children: React.ReactNode; defaultOpen?: boolean; openKey?: string | number; badge?: string }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  React.useEffect(() => {
+    if (openKey !== undefined) setOpen(true);
+  }, [openKey]);
+  const isOpen = open;
   return (
     <Card style={cs.card}>
       <Pressable style={cs.header} onPress={() => setOpen(!open)} testID={`button-section-${title}`}>
         <Feather name={icon as any} size={18} color={Colors.primary} />
         <ThemedText variant="label" color={Colors.text} style={cs.title}>{title}</ThemedText>
-        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={20} color={Colors.textMuted} />
+        {badge ? (
+          <ThemedText variant="caption" color={Colors.textSecondary} style={cs.badge}>{badge}</ThemedText>
+        ) : null}
+        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={20} color={Colors.textMuted} />
       </Pressable>
-      {open ? <View style={cs.content}>{children}</View> : null}
+      {isOpen ? <View style={cs.content}>{children}</View> : null}
     </Card>
   );
 }
@@ -115,6 +126,7 @@ export function DayReportScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const today = new Date().toISOString().split('T')[0];
+  const [statusFilter, setStatusFilter] = useState<'all' | 'planned' | 'inProgress' | 'finished' | 'failed'>('all');
 
   const { data: orders } = useQuery<Order[]>({
     queryKey: ['/api/mobile/my-orders', today],
@@ -236,11 +248,11 @@ export function DayReportScreen() {
               <ThemedText variant="label" color={Colors.text} style={s.statusCardTitle}>Status</ThemedText>
             </View>
             <View style={s.statusChipsRow}>
-              <StatusSummaryChip label="Alla" count={stats.total} color={Colors.textMuted} testID="chip-status-all" />
-              <StatusSummaryChip label="Plan" count={stats.planned.length} color={Colors.statusPlanerad} testID="chip-status-planned" />
-              <StatusSummaryChip label="Pågår" count={stats.inProgress.length} color={Colors.statusPaborjad} testID="chip-status-in-progress" />
-              <StatusSummaryChip label="Klar" count={stats.finished.length} color={Colors.statusCompleted} testID="chip-status-finished" />
-              <StatusSummaryChip label="Misslyckad" count={stats.impossible.length} color={Colors.statusFailed} testID="chip-status-failed" />
+              <StatusSummaryChip label="Alla" count={stats.total} color={Colors.textMuted} testID="chip-status-all" active={statusFilter === 'all'} onPress={() => setStatusFilter('all')} />
+              <StatusSummaryChip label="Plan" count={stats.planned.length} color={Colors.statusPlanerad} testID="chip-status-planned" active={statusFilter === 'planned'} onPress={() => setStatusFilter(statusFilter === 'planned' ? 'all' : 'planned')} />
+              <StatusSummaryChip label="Pågår" count={stats.inProgress.length} color={Colors.statusPaborjad} testID="chip-status-in-progress" active={statusFilter === 'inProgress'} onPress={() => setStatusFilter(statusFilter === 'inProgress' ? 'all' : 'inProgress')} />
+              <StatusSummaryChip label="Klar" count={stats.finished.length} color={Colors.statusCompleted} testID="chip-status-finished" active={statusFilter === 'finished'} onPress={() => setStatusFilter(statusFilter === 'finished' ? 'all' : 'finished')} />
+              <StatusSummaryChip label="Misslyckad" count={stats.impossible.length} color={Colors.statusFailed} testID="chip-status-failed" active={statusFilter === 'failed'} onPress={() => setStatusFilter(statusFilter === 'failed' ? 'all' : 'failed')} />
             </View>
           </Card>
 
@@ -274,8 +286,23 @@ export function DayReportScreen() {
             </CollapsibleSection>
           ) : null}
 
-          <CollapsibleSection title="Alla jobb" icon="file-text">
-            {stats.orders.map(o => {
+          <CollapsibleSection
+            title="Alla jobb"
+            icon="file-text"
+            openKey={statusFilter === 'all' ? undefined : statusFilter}
+            badge={statusFilter === 'all' ? undefined : `${
+              statusFilter === 'planned' ? stats.planned.length :
+              statusFilter === 'inProgress' ? stats.inProgress.length :
+              statusFilter === 'finished' ? stats.finished.length :
+              stats.impossible.length
+            } av ${stats.total}`}
+          >
+            {(statusFilter === 'all' ? stats.orders :
+              statusFilter === 'planned' ? stats.planned :
+              statusFilter === 'inProgress' ? stats.inProgress :
+              statusFilter === 'finished' ? stats.finished :
+              stats.impossible
+            ).map(o => {
               const si = statusIcon(o.status);
               return (
                 <View key={o.id} style={s.jobRow}>
