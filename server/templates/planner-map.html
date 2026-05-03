@@ -752,13 +752,29 @@
       fetchJobs();
     }
 
+    function getPlannerToken() {
+      var match = document.cookie.split(';').map(function(c) { return c.trim(); }).find(function(c) { return c.startsWith('planner_token='); });
+      return match ? match.slice('planner_token='.length) : '';
+    }
+
+    function plannerFetch(url) {
+      var token = getPlannerToken();
+      return fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} })
+        .then(function(r) {
+          if (r.status === 401 || r.status === 403) {
+            window.location.href = '/planner/map';
+          }
+          return r;
+        });
+    }
+
     function fetchJobs() {
       if (currentJobFilter === 'hide') {
         jobClusterGroup.clearLayers();
         document.getElementById('job-count').textContent = '';
         return;
       }
-      fetch('/api/planner/orders?range=' + currentJobFilter)
+      plannerFetch('/api/planner/orders?range=' + currentJobFilter)
         .then(function(r) { return r.json(); })
         .then(function(orders) {
           jobClusterGroup.clearLayers();
@@ -777,7 +793,7 @@
     }
 
     function fetchDriverLocations() {
-      fetch('/api/planner/drivers/locations')
+      plannerFetch('/api/planner/drivers/locations')
         .then(function(r) { return r.json(); })
         .then(function(drivers) {
           driverData = drivers;

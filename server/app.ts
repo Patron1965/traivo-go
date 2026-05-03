@@ -151,14 +151,31 @@ function deprecationHeaders(_req: express.Request, res: express.Response, next: 
   next();
 }
 
+function plannerAuthMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const plannerKey = process.env.PLANNER_API_KEY;
+  if (!plannerKey) {
+    return res.status(503).json({ error: 'Planner-åtkomst är inte konfigurerad' });
+  }
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.set('WWW-Authenticate', 'Bearer realm="Planner API"');
+    return res.status(401).json({ error: 'Autentisering krävs' });
+  }
+  const token = authHeader.slice(7);
+  if (token !== plannerKey) {
+    return res.status(403).json({ error: 'Ogiltiga uppgifter' });
+  }
+  next();
+}
+
 app.use('/api/v1/mobile/ai', requireAuth, aiRateLimit, aiRoutes);
 app.use('/api/v1/mobile', mobileRoutes);
-app.use('/api/v1/planner', plannerRoutes);
+app.use('/api/v1/planner', plannerAuthMiddleware, plannerRoutes);
 app.use('/api/v1/teams', teamsAliasRouter);
 
 app.use('/api/mobile/ai', deprecationHeaders, requireAuth, aiRateLimit, aiRoutes);
 app.use('/api/mobile', deprecationHeaders, mobileRoutes);
-app.use('/api/planner', deprecationHeaders, plannerRoutes);
+app.use('/api/planner', deprecationHeaders, plannerAuthMiddleware, plannerRoutes);
 app.use('/api/teams', teamsAliasRouter);
 
 app.get('/api/version', (_req, res) => {
@@ -426,9 +443,39 @@ app.get('/status', (_req, res) => {
   res.send('packager-status:running');
 });
 
+app.use((req, res, next) => {
+  const blocked = ['/planner-map.html', '/planner-login.html'];
+  if (blocked.includes(req.path)) {
+    return res.status(404).send('Not found');
+  }
+  next();
+});
 app.use(express.static(templatesDir));
 
-app.get('/planner/map', (_req, res) => {
+app.post('/planner/login', express.urlencoded({ extended: false }), (req, res) => {
+  const plannerKey = process.env.PLANNER_API_KEY;
+  if (!plannerKey) {
+    return res.status(503).send('<h1>Planner-åtkomst är inte konfigurerad</h1>');
+  }
+  const submittedToken = (req.body.token as string) || '';
+  if (submittedToken !== plannerKey) {
+    return res.redirect('/planner/map?error=1');
+  }
+  res.setHeader('Set-Cookie', `planner_token=${plannerKey}; SameSite=Strict; Path=/planner`);
+  res.redirect('/planner/map');
+});
+
+app.get('/planner/map', (req, res) => {
+  const plannerKey = process.env.PLANNER_API_KEY;
+  if (!plannerKey) {
+    return res.status(503).send('<h1>Planner-åtkomst är inte konfigurerad</h1>');
+  }
+  const cookieHeader = req.headers.cookie || '';
+  const tokenCookie = cookieHeader.split(';').map(c => c.trim()).find(c => c.startsWith('planner_token='));
+  const cookieToken = tokenCookie ? tokenCookie.slice('planner_token='.length) : '';
+  if (cookieToken !== plannerKey) {
+    return res.status(401).sendFile(path.join(templatesDir, 'planner-login.html'));
+  }
   res.sendFile(path.join(templatesDir, 'planner-map.html'));
 });
 

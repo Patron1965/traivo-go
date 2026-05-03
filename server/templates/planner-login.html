@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plannix GO - Logga in</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #F8F9FA;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .login-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: #EA580C;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-icon svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; }
+    .logo-text { font-size: 20px; font-weight: 700; color: #1A1A2E; }
+    .logo-sub { font-size: 12px; color: #7F8C8D; margin-top: 2px; }
+    h2 { font-size: 22px; font-weight: 700; color: #1A1A2E; margin-bottom: 8px; }
+    p { font-size: 14px; color: #7F8C8D; margin-bottom: 28px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #34495E; margin-bottom: 6px; }
+    input[type="password"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid #E0E0E0;
+      border-radius: 8px;
+      font-size: 15px;
+      color: #1A1A2E;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 20px;
+    }
+    input[type="password"]:focus { border-color: #EA580C; }
+    button[type="submit"] {
+      width: 100%;
+      padding: 13px;
+      background: #EA580C;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button[type="submit"]:hover { background: #C2410C; }
+    .error-msg {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="logo-row">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div>
+        <div class="logo-text">Plannix GO</div>
+        <div class="logo-sub">Planeringskarta</div>
+      </div>
+    </div>
+    <h2>Logga in</h2>
+    <p>Ange din API-nyckel för att komma åt planeringskartan.</p>
+    <div class="error-msg" id="error-msg">Ogiltig API-nyckel. Försök igen.</div>
+    <form method="POST" action="/planner/login">
+      <label for="token">API-nyckel</label>
+      <input type="password" id="token" name="token" placeholder="Ange API-nyckel" autofocus required />
+      <button type="submit">Logga in</button>
+    </form>
+  </div>
+  <script>
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('error') === '1') {
+      document.getElementById('error-msg').classList.add('visible');
+    }
+  </script>
+</body>
+</html>
