@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApiUrl } from '../lib/query-client';
 import type { Notification } from '../types';
 
@@ -91,6 +92,50 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
     }
 
     try {
+      let wsToken: string | null = null;
+      try {
+        const stored = await AsyncStorage.getItem('auth');
+        const authToken = stored ? JSON.parse(stored)?.token : null;
+        if (authToken && resourceId) {
+          const tokenUrl = new URL('/api/v1/mobile/notifications/token', getApiUrl()).toString();
+          let tokenRes: Response;
+          try {
+            tokenRes = await fetch(tokenUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`,
+              },
+              body: JSON.stringify({ resourceId: String(resourceId) }),
+            });
+          } catch (networkErr) {
+            console.warn('[WebSocket] Network error fetching WS token, will retry');
+            scheduleReconnect(connId);
+            return;
+          }
+          if (tokenRes.ok) {
+            const tokenData = await tokenRes.json();
+            wsToken = tokenData.token || null;
+          } else if (tokenRes.status === 401 || tokenRes.status === 403) {
+            console.warn('[WebSocket] Auth rejected when obtaining WS token, not reconnecting');
+            return;
+          } else {
+            console.warn(`[WebSocket] WS token fetch failed (${tokenRes.status}), will retry`);
+            scheduleReconnect(connId);
+            return;
+          }
+        } else {
+          console.warn('[WebSocket] No auth token available, skipping connection');
+          return;
+        }
+      } catch (tokenErr) {
+        console.error('[WebSocket] Token fetch error:', tokenErr);
+        scheduleReconnect(connId);
+        return;
+      }
+
+      if (connectionIdRef.current !== connId) return;
+
       const { io } = await import('socket.io-client');
 
       if (connectionIdRef.current !== connId) return;
@@ -100,6 +145,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
         path: '/ws',
         transports: ['websocket', 'polling'],
         reconnection: false,
+        auth: { token: wsToken },
       });
 
       socket.on('connect', () => {
@@ -133,6 +179,10 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
         console.error('[WebSocket] Connection error:', err.message);
         if (connectionIdRef.current !== connId) return;
         setIsConnected(false);
+        if (err.message === 'Authentication required') {
+          console.warn('[WebSocket] Authentication rejected by server, not reconnecting');
+          return;
+        }
         scheduleReconnect(connId);
       });
 

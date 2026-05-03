@@ -31,30 +31,41 @@ io.use((socket, next) => {
     const entry = wsTokens.get(token as string);
     if (entry) {
       (socket as any).authenticatedResourceId = entry.resourceId;
+      (socket as any).authenticatedTenantId = entry.tenantId;
+      (socket as any).allowedTeamIds = entry.allowedTeamIds;
       wsTokens.delete(token as string);
       return next();
     }
   }
-  next();
+  return next(new Error('Authentication required'));
 });
 
 io.on('connection', (socket) => {
-  const authenticatedResourceId = (socket as any).authenticatedResourceId;
-  console.log(`WebSocket client connected: ${socket.id}${authenticatedResourceId ? ` (resource: ${authenticatedResourceId})` : ' (unauthenticated)'}`);
+  const authenticatedResourceId = (socket as any).authenticatedResourceId as string;
+  const authenticatedTenantId = (socket as any).authenticatedTenantId as string;
+  const allowedTeamIds = (socket as any).allowedTeamIds as string[];
+  console.log(`WebSocket client connected: ${socket.id} (resource: ${authenticatedResourceId}, tenant: ${authenticatedTenantId})`);
 
   socket.on('join', (data: { resourceId?: string; tenantId?: string; teamId?: string }) => {
-    if (authenticatedResourceId && data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+    if (!authenticatedResourceId) {
+      console.warn(`[WS] Blocked room join: socket ${socket.id} is not authenticated`);
+      return;
+    }
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
       console.warn(`[WS] Blocked room join: socket ${socket.id} tried resource:${data.resourceId} but authenticated as ${authenticatedResourceId}`);
       return;
     }
-    if (data.resourceId) {
-      socket.join(`resource:${data.resourceId}`);
-    }
-    if (data.tenantId) {
-      socket.join(`tenant:${data.tenantId}`);
+    socket.join(`resource:${authenticatedResourceId}`);
+    if (authenticatedTenantId) {
+      socket.join(`tenant:${authenticatedTenantId}`);
     }
     if (data.teamId) {
-      socket.join(`team:${data.teamId}`);
+      const requestedTeamId = String(data.teamId);
+      if (!Array.isArray(allowedTeamIds) || !allowedTeamIds.includes(requestedTeamId)) {
+        console.warn(`[WS] Blocked team room join: socket ${socket.id} tried team:${requestedTeamId} but is not authorized`);
+      } else {
+        socket.join(`team:${requestedTeamId}`);
+      }
     }
   });
 
@@ -70,35 +81,55 @@ io.on('connection', (socket) => {
   });
 
   socket.on('position_update', (data: any) => {
-    if (data.resourceId) {
-      socket.to(`tenant:${data.tenantId || 'default'}`).emit('position_update', data);
+    if (!authenticatedResourceId) return;
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+      console.warn(`[WS] Blocked position_update: socket ${socket.id} claimed resource ${data.resourceId} but authenticated as ${authenticatedResourceId}`);
+      return;
+    }
+    const safeData = { ...data, resourceId: authenticatedResourceId, tenantId: authenticatedTenantId };
+    if (authenticatedTenantId) {
+      socket.to(`tenant:${authenticatedTenantId}`).emit('position_update', safeData);
     }
   });
 
   socket.on('route:optimized', (data: any) => {
-    if (data.resourceId) {
-      socket.to(`resource:${data.resourceId}`).emit('route:optimized', data);
+    if (!authenticatedResourceId) return;
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+      console.warn(`[WS] Blocked route:optimized: socket ${socket.id} claimed resource ${data.resourceId} but authenticated as ${authenticatedResourceId}`);
+      return;
     }
+    socket.to(`resource:${authenticatedResourceId}`).emit('route:optimized', { ...data, resourceId: authenticatedResourceId });
   });
 
   socket.on('route_optimized', (data: any) => {
-    if (data.resourceId) {
-      socket.to(`resource:${data.resourceId}`).emit('route_optimized', data);
-      socket.to(`resource:${data.resourceId}`).emit('route:optimized', data);
+    if (!authenticatedResourceId) return;
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+      console.warn(`[WS] Blocked route_optimized: socket ${socket.id} claimed resource ${data.resourceId} but authenticated as ${authenticatedResourceId}`);
+      return;
     }
+    const safeData = { ...data, resourceId: authenticatedResourceId };
+    socket.to(`resource:${authenticatedResourceId}`).emit('route_optimized', safeData);
+    socket.to(`resource:${authenticatedResourceId}`).emit('route:optimized', safeData);
   });
 
   socket.on('route:reoptimizing', (data: any) => {
-    if (data.resourceId) {
-      socket.to(`resource:${data.resourceId}`).emit('route:reoptimizing', data);
+    if (!authenticatedResourceId) return;
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+      console.warn(`[WS] Blocked route:reoptimizing: socket ${socket.id} claimed resource ${data.resourceId} but authenticated as ${authenticatedResourceId}`);
+      return;
     }
+    socket.to(`resource:${authenticatedResourceId}`).emit('route:reoptimizing', { ...data, resourceId: authenticatedResourceId });
   });
 
   socket.on('route_reoptimizing', (data: any) => {
-    if (data.resourceId) {
-      socket.to(`resource:${data.resourceId}`).emit('route_reoptimizing', data);
-      socket.to(`resource:${data.resourceId}`).emit('route:reoptimizing', data);
+    if (!authenticatedResourceId) return;
+    if (data.resourceId && String(data.resourceId) !== String(authenticatedResourceId)) {
+      console.warn(`[WS] Blocked route_reoptimizing: socket ${socket.id} claimed resource ${data.resourceId} but authenticated as ${authenticatedResourceId}`);
+      return;
     }
+    const safeData = { ...data, resourceId: authenticatedResourceId };
+    socket.to(`resource:${authenticatedResourceId}`).emit('route_reoptimizing', safeData);
+    socket.to(`resource:${authenticatedResourceId}`).emit('route:reoptimizing', safeData);
   });
 
   socket.on('disconnect', () => {

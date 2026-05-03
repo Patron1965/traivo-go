@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import crypto from 'crypto';
-import { MOCK_NOTIFICATIONS_LEGACY, MOCK_NOTIFICATIONS } from './mockData';
+import { MOCK_NOTIFICATIONS_LEGACY, MOCK_NOTIFICATIONS, MOCK_TOKEN, MOCK_RESOURCE, MOCK_TEAM } from './mockData';
 import { IS_MOCK_MODE, plannixFetch, getAuthHeader } from './proxyHelper';
 
 const router = Router();
@@ -85,15 +85,60 @@ router.post('/notifications/read-all', async (req, res) => {
   }
 });
 
-const wsTokens = new Map<string, { resourceId: string; createdAt: number }>();
+const wsTokens = new Map<string, { resourceId: string; tenantId: string; allowedTeamIds: string[]; createdAt: number }>();
 
-router.post('/notifications/token', (req, res) => {
-  const { resourceId } = req.body;
-  if (!resourceId) {
-    return res.status(400).json({ error: 'resourceId krävs' });
+router.post('/notifications/token', async (req, res) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Autentisering krävs' });
   }
+
+  let resourceId: string;
+  let tenantId: string;
+  let allowedTeamIds: string[] = [];
+
+  if (IS_MOCK_MODE) {
+    const bearerToken = authHeader.slice('Bearer '.length).trim();
+    if (bearerToken !== MOCK_TOKEN) {
+      return res.status(401).json({ error: 'Ogiltig autentiseringstoken' });
+    }
+    resourceId = String(MOCK_RESOURCE.id);
+    tenantId = String(MOCK_RESOURCE.tenantId || 'plannix-demo');
+    const mockTeamId = String(MOCK_TEAM.id || '');
+    if (mockTeamId) {
+      allowedTeamIds = [mockTeamId];
+    }
+  } else {
+    try {
+      const { status, data } = await plannixFetch('/api/mobile/me', {
+        method: 'GET',
+        headers: getAuthHeader(req),
+      });
+      if (status !== 200 || !data) {
+        return res.status(401).json({ error: 'Ogiltig autentiseringstoken' });
+      }
+      const resource = data.resource || data;
+      resourceId = String(resource.id || resource.resourceId || '');
+      tenantId = String(resource.tenantId || '');
+      if (!resourceId) {
+        return res.status(401).json({ error: 'Kunde inte fastställa resursidentitet' });
+      }
+      const teamId = resource.teamId || resource.currentTeamId;
+      if (teamId) {
+        allowedTeamIds = [String(teamId)];
+      }
+      if (Array.isArray(resource.teamIds)) {
+        const extra = resource.teamIds.map(String);
+        allowedTeamIds = Array.from(new Set([...allowedTeamIds, ...extra]));
+      }
+    } catch (err: any) {
+      console.error('[WS-TOKEN] Auth validation error:', err.message);
+      return res.status(503).json({ error: 'Kunde inte verifiera autentisering. Försök igen.' });
+    }
+  }
+
   const token = crypto.randomUUID();
-  wsTokens.set(token, { resourceId: String(resourceId), createdAt: Date.now() });
+  wsTokens.set(token, { resourceId, tenantId, allowedTeamIds, createdAt: Date.now() });
   setTimeout(() => wsTokens.delete(token), 60000);
   res.json({ token });
 });
