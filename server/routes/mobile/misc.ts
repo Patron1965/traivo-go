@@ -223,9 +223,9 @@ router.post('/position', async (req: Request, res: Response) => {
 
   try {
     if (latitude != null && longitude != null) {
-      const driverId = IS_MOCK_MODE ? MOCK_RESOURCE.id : 'unknown';
-      const driverName = IS_MOCK_MODE ? MOCK_RESOURCE.name : 'Okänd';
-      const vehicleRegNo = IS_MOCK_MODE ? MOCK_RESOURCE.vehicleRegNo : '';
+      const driverId = String(res.locals.mobileResourceId);
+      const driverName = String(res.locals.mobileResourceName || 'Okänd');
+      const vehicleRegNo = String(res.locals.mobileVehicleRegNo || '');
       await pool.query(
         `INSERT INTO driver_locations (driver_id, driver_name, vehicle_reg_no, latitude, longitude, speed, heading, accuracy, status, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', NOW())
@@ -252,9 +252,9 @@ router.post('/position', async (req: Request, res: Response) => {
 router.post('/status', async (req: Request, res: Response) => {
   const { online } = req.body;
   try {
-    const driverId = IS_MOCK_MODE ? MOCK_RESOURCE.id : 'unknown';
-    const driverName = IS_MOCK_MODE ? MOCK_RESOURCE.name : 'Okänd';
-    const vehicleRegNo = IS_MOCK_MODE ? MOCK_RESOURCE.vehicleRegNo : '';
+    const driverId = String(res.locals.mobileResourceId);
+    const driverName = String(res.locals.mobileResourceName || 'Okänd');
+    const vehicleRegNo = String(res.locals.mobileVehicleRegNo || '');
     if (online) {
       await pool.query(
         `INSERT INTO driver_locations (driver_id, driver_name, vehicle_reg_no, latitude, longitude, status, updated_at)
@@ -278,35 +278,37 @@ router.post('/status', async (req: Request, res: Response) => {
 });
 
 router.post('/gps', async (req: Request, res: Response) => {
-  const { latitude, longitude, speed, heading, accuracy, driverId, driverName, vehicleRegNo, currentOrderId, currentOrderNumber } = req.body;
+  const { latitude, longitude, speed, heading, accuracy, currentOrderId, currentOrderNumber } = req.body;
 
-  if (latitude == null || longitude == null || !driverId) {
-    return res.status(400).json({ error: 'latitude, longitude och driverId krävs' });
+  if (latitude == null || longitude == null) {
+    return res.status(400).json({ error: 'latitude och longitude krävs' });
   }
   if (typeof latitude !== 'number' || typeof longitude !== 'number') {
     return res.status(400).json({ error: 'latitude och longitude måste vara nummer' });
   }
 
+  const driverId = String(res.locals.mobileResourceId);
+  const driverName = String(res.locals.mobileResourceName || 'Okänd');
+  const vehicleRegNo = String(res.locals.mobileVehicleRegNo || '');
+
   try {
-    if (latitude != null && longitude != null && driverId) {
-      await pool.query(
-        `INSERT INTO driver_locations (driver_id, driver_name, vehicle_reg_no, latitude, longitude, speed, heading, accuracy, current_order_id, current_order_number, status, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', NOW())
-         ON CONFLICT (driver_id) DO UPDATE SET
-           driver_name = EXCLUDED.driver_name,
-           vehicle_reg_no = EXCLUDED.vehicle_reg_no,
-           latitude = EXCLUDED.latitude,
-           longitude = EXCLUDED.longitude,
-           speed = COALESCE(EXCLUDED.speed, driver_locations.speed),
-           heading = COALESCE(EXCLUDED.heading, driver_locations.heading),
-           accuracy = COALESCE(EXCLUDED.accuracy, driver_locations.accuracy),
-           current_order_id = EXCLUDED.current_order_id,
-           current_order_number = EXCLUDED.current_order_number,
-           status = 'active',
-           updated_at = NOW()`,
-        [driverId, driverName || 'Okänd', vehicleRegNo, latitude, longitude, speed || 0, heading || 0, accuracy || 0, currentOrderId, currentOrderNumber]
-      );
-    }
+    await pool.query(
+      `INSERT INTO driver_locations (driver_id, driver_name, vehicle_reg_no, latitude, longitude, speed, heading, accuracy, current_order_id, current_order_number, status, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', NOW())
+       ON CONFLICT (driver_id) DO UPDATE SET
+         driver_name = EXCLUDED.driver_name,
+         vehicle_reg_no = EXCLUDED.vehicle_reg_no,
+         latitude = EXCLUDED.latitude,
+         longitude = EXCLUDED.longitude,
+         speed = COALESCE(EXCLUDED.speed, driver_locations.speed),
+         heading = COALESCE(EXCLUDED.heading, driver_locations.heading),
+         accuracy = COALESCE(EXCLUDED.accuracy, driver_locations.accuracy),
+         current_order_id = EXCLUDED.current_order_id,
+         current_order_number = EXCLUDED.current_order_number,
+         status = 'active',
+         updated_at = NOW()`,
+      [driverId, driverName, vehicleRegNo, latitude, longitude, speed || 0, heading || 0, accuracy || 0, currentOrderId, currentOrderNumber]
+    );
     res.json({ received: true });
   } catch (error) {
     console.error('Error saving GPS position:', error);
@@ -320,14 +322,14 @@ router.post('/push-token', async (req: Request, res: Response) => {
   if (!token) {
     return res.status(400).json({ error: 'expoPushToken krävs' });
   }
-  const driverId = IS_MOCK_MODE ? String(MOCK_RESOURCE.id) : String(req.body.driverId || MOCK_RESOURCE.id);
+  const driverId = String(res.locals.mobileResourceId);
   try {
     await pool.query(
       `INSERT INTO push_tokens (driver_id, expo_push_token, platform, updated_at)
        VALUES ($1, $2, $3, NOW())
        ON CONFLICT (driver_id)
        DO UPDATE SET expo_push_token = $2, platform = $3, updated_at = NOW()`,
-      [String(driverId), token, platform]
+      [driverId, token, platform]
     );
     res.json({ success: true });
   } catch (err: unknown) {
@@ -338,8 +340,7 @@ router.post('/push-token', async (req: Request, res: Response) => {
 });
 
 router.delete('/push-token', async (req: Request, res: Response) => {
-  const mobileReq = req as Request & { mobileResourceId?: string };
-  const driverId = IS_MOCK_MODE ? String(MOCK_RESOURCE.id) : String(req.body.driverId || req.query.driverId || MOCK_RESOURCE.id);
+  const driverId = String(res.locals.mobileResourceId);
   try {
     await pool.query('DELETE FROM push_tokens WHERE driver_id = $1', [driverId]);
     res.json({ success: true });
@@ -351,7 +352,7 @@ router.delete('/push-token', async (req: Request, res: Response) => {
 });
 
 router.get('/route-feedback/mine', async (_req: Request, res: Response) => {
-  const driverId = MOCK_RESOURCE.id;
+  const driverId = res.locals.mobileResourceId;
   try {
     const result = await pool.query(
       `SELECT * FROM route_feedback WHERE driver_id = $1 ORDER BY created_at DESC LIMIT 30`,
@@ -366,7 +367,7 @@ router.get('/route-feedback/mine', async (_req: Request, res: Response) => {
 });
 
 router.post('/route-feedback', async (req: Request, res: Response) => {
-  const driverId = MOCK_RESOURCE.id;
+  const driverId = res.locals.mobileResourceId;
   const { rating, reasons, comment, date, optimizationJobId, actualMetrics } = req.body;
   if (!rating || rating < 1 || rating > 5) {
     return res.status(400).json({ error: 'Betyg (1-5) krävs' });
@@ -453,8 +454,7 @@ router.get('/customer-change-requests/categories', async (_req: Request, res: Re
 
 router.get('/customer-change-requests/mine', async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
-    const mobileReq = req as Request & { mobileResourceId?: string };
-    const resourceId = String(mobileReq.mobileResourceId || MOCK_RESOURCE.id);
+    const resourceId = String(res.locals.mobileResourceId);
     const mine = MOCK_CHANGE_REQUESTS.filter(r => r.reportedByResourceId === resourceId);
     res.json({ success: true, items: mine, total: mine.length });
     return;
@@ -477,8 +477,8 @@ router.post('/customer-change-requests', async (req: Request, res: Response) => 
       id: `cr-${Date.now()}`,
       ...req.body,
       status: 'new',
-      reportedByName: MOCK_RESOURCE.name,
-      reportedByResourceId: String(MOCK_RESOURCE.id),
+      reportedByName: String(res.locals.mobileResourceName || MOCK_RESOURCE.name),
+      reportedByResourceId: String(res.locals.mobileResourceId),
       createdAt: new Date().toISOString(),
     };
     MOCK_CHANGE_REQUESTS.unshift(newReport);
@@ -768,7 +768,7 @@ const mockUserPreferences: Record<string, any> = {};
 
 router.get('/user/preferences', async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
-    const driverId = String(MOCK_RESOURCE.id);
+    const driverId = String(res.locals.mobileResourceId);
     res.json({
       success: true,
       preferences: mockUserPreferences[driverId] || {
@@ -793,7 +793,7 @@ router.get('/user/preferences', async (req: Request, res: Response) => {
 
 router.patch('/user/preferences', async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
-    const driverId = String(MOCK_RESOURCE.id);
+    const driverId = String(res.locals.mobileResourceId);
     if (!mockUserPreferences[driverId]) mockUserPreferences[driverId] = {};
     Object.assign(mockUserPreferences[driverId], req.body);
     res.json({ success: true, preferences: mockUserPreferences[driverId] });

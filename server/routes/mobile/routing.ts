@@ -1,6 +1,5 @@
 import { Router, Request, Response } from 'express';
 import { pool } from '../../db';
-import { MOCK_RESOURCE } from './mockData';
 import {
   IS_MOCK_MODE, plannixFetch, getAuthHeader,
   haversineDistance, parseCoordPoints, simplifyCoordinates, buildFallbackResponse,
@@ -386,7 +385,7 @@ router.post('/position/batch', async (req: Request, res: Response) => {
   if (!Array.isArray(positions) || positions.length === 0) {
     return res.status(400).json({ error: 'positions array required' });
   }
-  const driverId = IS_MOCK_MODE ? String(MOCK_RESOURCE.id) : 'unknown';
+  const driverId = String(res.locals.mobileResourceId);
   try {
     await pool.query(`
       CREATE TABLE IF NOT EXISTS driver_location_history (
@@ -416,7 +415,7 @@ router.post('/position/batch', async (req: Request, res: Response) => {
 });
 
 router.get('/route-metrics/today', async (_req: Request, res: Response) => {
-  const driverId = IS_MOCK_MODE ? String(MOCK_RESOURCE.id) : 'unknown';
+  const driverId = String(res.locals.mobileResourceId);
   try {
     const result = await pool.query(
       `SELECT COUNT(*) as positions,

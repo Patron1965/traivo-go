@@ -12,6 +12,29 @@ import {
 
 const router = Router();
 
+async function verifyOrderAccess(orderId: string, driverId: string, req: any): Promise<boolean> {
+  if (IS_MOCK_MODE) {
+    const order = findMockOrder(orderId);
+    if (!order) return false;
+    if (String((order as any).resourceId) === driverId) return true;
+    if (MOCK_TEAM.status === 'active') {
+      const isTeamMember = (MOCK_TEAM as any).members?.some((m: any) => String(m.resourceId) === driverId);
+      const orderAssignedToTeam = (MOCK_TEAM as any).members?.some((m: any) => String(m.resourceId) === String((order as any).resourceId));
+      if (isTeamMember && orderAssignedToTeam) return true;
+    }
+    return false;
+  }
+  try {
+    const { status } = await plannixFetch(`/api/mobile/orders/${orderId}`, {
+      method: 'GET',
+      headers: getAuthHeader(req),
+    });
+    return status === 200;
+  } catch {
+    return false;
+  }
+}
+
 router.get('/my-orders', async (req, res) => {
   if (IS_MOCK_MODE) {
     const date = (req.query.date as string) || new Date().toISOString().split('T')[0];
@@ -297,7 +320,7 @@ router.patch('/orders/:id/status', async (req, res) => {
       body: JSON.stringify(req.body),
     });
     if (status === 200) {
-      const driverId = String(MOCK_RESOURCE.id);
+      const driverId = String(res.locals.mobileResourceId);
       handleTimeEntries(req.params.id, driverId, newStatus).catch(err => {
         console.error('[time-entries] Error in non-mock handleTimeEntries:', err.message);
       });
@@ -315,10 +338,11 @@ router.patch('/orders/:id/status', async (req, res) => {
 
 router.get('/orders/:id/time-entries', async (req, res) => {
   const orderId = req.params.id;
+  const driverId = String(res.locals.mobileResourceId);
   try {
     const result = await pool.query(
-      `SELECT id, order_id, driver_id, status, started_at, ended_at, duration_seconds, created_at FROM time_entries WHERE order_id = $1 ORDER BY started_at ASC`,
-      [orderId]
+      `SELECT id, order_id, driver_id, status, started_at, ended_at, duration_seconds, created_at FROM time_entries WHERE order_id = $1 AND driver_id = $2 ORDER BY started_at ASC`,
+      [orderId, driverId]
     );
     res.json(result.rows.map(row => ({
       id: row.id,
@@ -337,7 +361,7 @@ router.get('/orders/:id/time-entries', async (req, res) => {
 });
 
 router.get('/time-summary', async (req, res) => {
-  const driverId = String(MOCK_RESOURCE.id);
+  const driverId = String(res.locals.mobileResourceId);
   const today = new Date();
   const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const endOfDay = new Date(startOfDay.getTime() + 86400000);
@@ -373,7 +397,7 @@ router.get('/time-summary', async (req, res) => {
 });
 
 router.get('/statistics', async (req, res) => {
-  const driverId = String(MOCK_RESOURCE.id);
+  const driverId = String(res.locals.mobileResourceId);
   const period = (req.query.period as string) || 'week';
   const offset = parseInt(req.query.offset as string) || 0;
 
@@ -558,8 +582,8 @@ router.post('/orders/:id/materials', async (req, res) => {
       id: Date.now(),
       orderId: parseInt(req.params.id),
       ...req.body,
-      registeredBy: MOCK_RESOURCE.name,
-      registeredByResourceId: MOCK_RESOURCE.id,
+      registeredBy: String(res.locals.mobileResourceName || MOCK_RESOURCE.name),
+      registeredByResourceId: String(res.locals.mobileResourceId),
       createdAt: new Date().toISOString(),
     };
     MOCK_MATERIAL_LOGS.push(entry);
@@ -656,7 +680,13 @@ router.post('/inspections/:orderId/photos', async (req, res) => {
   }
 
   const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
-  const driverId = IS_MOCK_MODE ? String(MOCK_RESOURCE.id) : String((req as any).driverId || MOCK_RESOURCE.id);
+  const driverId = String(res.locals.mobileResourceId);
+
+  const hasAccess = await verifyOrderAccess(orderId, driverId, req);
+  if (!hasAccess) {
+    res.status(403).json({ error: 'Åtkomst nekad till denna order' });
+    return;
+  }
 
   try {
     const results: { category: string; photoSlot: string; id: number }[] = [];
@@ -698,11 +728,12 @@ router.post('/inspections/:orderId/photos', async (req, res) => {
 
 router.get('/inspections/:orderId/photos', async (req, res) => {
   const { orderId } = req.params;
+  const driverId = String(res.locals.mobileResourceId);
   try {
     const result = await pool.query(
       `SELECT id, category, photo_slot, base64_data, created_at
-       FROM inspection_photos WHERE order_id = $1 ORDER BY created_at`,
-      [orderId]
+       FROM inspection_photos WHERE order_id = $1 AND driver_id = $2 ORDER BY created_at`,
+      [orderId, driverId]
     );
     res.json({ success: true, photos: result.rows.map(r => ({
       id: r.id,
