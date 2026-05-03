@@ -12,6 +12,8 @@ import { aiRoutes } from './routes/ai';
 import { plannerRoutes } from './routes/planner';
 import { startWebSocketBridge, stopWebSocketBridge, getBridgeStatus } from './websocketBridge';
 import { wsTokens } from './routes/mobile/notifications';
+import { requireAuth } from './middleware/requireAuth';
+import { aiRateLimit } from './middleware/aiRateLimit';
 
 const app = express();
 const server = http.createServer(app);
@@ -106,6 +108,7 @@ io.on('connection', (socket) => {
 
 (app as any).io = io;
 
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
@@ -117,12 +120,12 @@ function deprecationHeaders(_req: express.Request, res: express.Response, next: 
   next();
 }
 
-app.use('/api/v1/mobile/ai', aiRoutes);
+app.use('/api/v1/mobile/ai', requireAuth, aiRateLimit, aiRoutes);
 app.use('/api/v1/mobile', mobileRoutes);
 app.use('/api/v1/planner', plannerRoutes);
 app.use('/api/v1/teams', teamsAliasRouter);
 
-app.use('/api/mobile/ai', deprecationHeaders, aiRoutes);
+app.use('/api/mobile/ai', deprecationHeaders, requireAuth, aiRateLimit, aiRoutes);
 app.use('/api/mobile', deprecationHeaders, mobileRoutes);
 app.use('/api/planner', deprecationHeaders, plannerRoutes);
 app.use('/api/teams', teamsAliasRouter);
@@ -468,6 +471,15 @@ server.listen(PORT, '0.0.0.0', () => {
   if (mockMode) {
     console.log('  Lage: MOCK (returnerar testdata)');
     console.log('  Tips: Satt PLANNIX_API_URL for att ansluta till Plannix One');
+    if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
+      console.warn('');
+      console.warn('  [SECURITY WARNING] AI_INTEGRATIONS_OPENAI_API_KEY is set while');
+      console.warn('  the server is running in MOCK mode. AI endpoints use a static');
+      console.warn('  hardcoded token for auth, which is unsuitable for internet-facing');
+      console.warn('  deployments with a real OpenAI key. Set PLANNIX_API_URL to enable');
+      console.warn('  live token validation, or remove the OpenAI key in mock environments.');
+      console.warn('');
+    }
   } else {
     console.log(`  Lage: LIVE`);
     console.log(`  Backend: ${plannixUrl}`);

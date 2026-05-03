@@ -8,15 +8,27 @@ const openai = new OpenAI({
 
 const router = Router();
 
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_CONTEXT_JSON_LENGTH = 20000;
+const MAX_BASE64_SIZE = 5 * 1024 * 1024;
+const MAX_CONTEXT_STRING_LENGTH = 2000;
+
 router.post('/chat', async (req, res) => {
   try {
     const { message, context } = req.body;
     if (!message) {
       return res.status(400).json({ error: 'Meddelande krävs' });
     }
+    if (typeof message !== 'string' || message.length > MAX_MESSAGE_LENGTH) {
+      return res.status(400).json({ error: `Meddelandet är för långt (max ${MAX_MESSAGE_LENGTH} tecken)` });
+    }
 
     let contextInfo = '';
     if (context) {
+      const contextStr = typeof context === 'string' ? context : JSON.stringify(context);
+      if (contextStr.length > MAX_CONTEXT_JSON_LENGTH) {
+        return res.status(400).json({ error: 'Kontextdata är för stor' });
+      }
       if (Array.isArray(context)) {
         contextInfo = `Alla dagens ordrar: ${JSON.stringify(context)}\n`;
       } else {
@@ -46,6 +58,7 @@ ${contextInfo ? `Aktuell kontext:\n${contextInfo}` : ''}`;
         { role: 'system', content: systemPrompt },
         { role: 'user', content: message },
       ],
+      max_tokens: 1024,
     });
 
     const reply = response.choices[0]?.message?.content || 'Inget svar mottaget.';
@@ -62,9 +75,16 @@ router.post('/chat/stream', async (req, res) => {
     if (!message) {
       return res.status(400).json({ error: 'Meddelande krävs' });
     }
+    if (typeof message !== 'string' || message.length > MAX_MESSAGE_LENGTH) {
+      return res.status(400).json({ error: `Meddelandet är för långt (max ${MAX_MESSAGE_LENGTH} tecken)` });
+    }
 
     let contextInfo = '';
     if (context) {
+      const contextStr = typeof context === 'string' ? context : JSON.stringify(context);
+      if (contextStr.length > MAX_CONTEXT_JSON_LENGTH) {
+        return res.status(400).json({ error: 'Kontextdata är för stor' });
+      }
       if (Array.isArray(context)) {
         contextInfo = `Alla dagens ordrar: ${JSON.stringify(context)}\n`;
       } else {
@@ -100,6 +120,7 @@ ${contextInfo ? `Aktuell kontext:\n${contextInfo}` : ''}`;
         { role: 'user', content: message },
       ],
       stream: true,
+      max_tokens: 1024,
     });
 
     for await (const chunk of stream) {
@@ -122,8 +143,6 @@ ${contextInfo ? `Aktuell kontext:\n${contextInfo}` : ''}`;
   }
 });
 
-const MAX_BASE64_SIZE = 10 * 1024 * 1024;
-
 router.post('/transcribe', async (req, res) => {
   try {
     const { audio } = req.body;
@@ -131,7 +150,7 @@ router.post('/transcribe', async (req, res) => {
       return res.status(400).json({ error: 'Ljuddata krävs' });
     }
     if (typeof audio !== 'string' || audio.length > MAX_BASE64_SIZE) {
-      return res.status(400).json({ error: 'Ljudfilen är för stor (max 10MB)' });
+      return res.status(400).json({ error: 'Ljudfilen är för stor (max 5MB)' });
     }
 
     const audioBuffer = Buffer.from(audio, 'base64');
@@ -156,7 +175,7 @@ router.post('/voice-command', async (req, res) => {
       return res.status(400).json({ error: 'Ljuddata krävs' });
     }
     if (typeof audio !== 'string' || audio.length > MAX_BASE64_SIZE) {
-      return res.status(400).json({ error: 'Ljudfilen är för stor (max 10MB)' });
+      return res.status(400).json({ error: 'Ljudfilen är för stor (max 5MB)' });
     }
 
     const audioBuffer = Buffer.from(audio, 'base64');
@@ -198,6 +217,7 @@ Svara ENBART i JSON-format:
         { role: 'system', content: classifyPrompt },
         { role: 'user', content: spokenText },
       ],
+      max_tokens: 256,
     });
 
     const content = response.choices[0]?.message?.content || '';
@@ -241,7 +261,10 @@ router.post('/analyze-image', async (req, res) => {
       return res.status(400).json({ error: 'Bilddata krävs' });
     }
     if (typeof image !== 'string' || image.length > MAX_BASE64_SIZE) {
-      return res.status(400).json({ error: 'Bilden är för stor (max 10MB)' });
+      return res.status(400).json({ error: 'Bilden är för stor (max 5MB)' });
+    }
+    if (context !== undefined && (typeof context !== 'string' || context.length > MAX_CONTEXT_STRING_LENGTH)) {
+      return res.status(400).json({ error: 'Kontextsträngen är för lång' });
     }
 
     const systemPrompt = `Du är en AI som analyserar foton från fältservicearbete. Beskriv vad du ser, identifiera problem eller avvikelser, och föreslå en kategori, allvarlighetsgrad och beskrivning för avvikelserapporteringen.
@@ -275,6 +298,7 @@ confidence ska vara ett tal mellan 0 och 1 som anger hur säker du är på din a
           ],
         },
       ],
+      max_tokens: 512,
     });
 
     const content = response.choices[0]?.message?.content || '';
