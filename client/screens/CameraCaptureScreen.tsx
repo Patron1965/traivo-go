@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Image, Platform, ActivityIndicator, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import * as ImagePicker from 'expo-image-picker';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
 import { Feather } from '@expo/vector-icons';

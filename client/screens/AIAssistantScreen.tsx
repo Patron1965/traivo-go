@@ -3,7 +3,7 @@ import {
   View, FlatList, Pressable, StyleSheet, TextInput,
   ActivityIndicator, Platform, Animated,
 } from 'react-native';
-import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
@@ -151,7 +151,7 @@ const MessageBubble = React.memo(function MessageBubble({ msg, index, formatTime
 
 export function AIAssistantScreen() {
   const styles = useThemedStyles(createAiAssistantStyles);
-  const tabBarHeight = useBottomTabBarHeight();
+  const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList>(null);
   const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
@@ -456,7 +456,7 @@ export function AIAssistantScreen() {
         ListEmptyComponent={EmptyState}
       />
 
-      <View style={[styles.bottomArea, { paddingBottom: tabBarHeight + Spacing.sm }]}>
+      <View style={[styles.bottomArea, { paddingBottom: insets.bottom + Spacing.sm }]}>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
