@@ -669,7 +669,7 @@ export function OrdersScreen({ navigation }: any) {
           testID="button-date-prev"
           hitSlop={8}
         >
-          <Feather name="chevron-left" size={26} color={Colors.textInverse} />
+          <Feather name="arrow-left" size={22} color="#FFFFFF" />
         </Pressable>
         <Pressable
           style={styles.dateNavCenter}
@@ -701,7 +701,7 @@ export function OrdersScreen({ navigation }: any) {
           testID="button-date-next"
           hitSlop={8}
         >
-          <Feather name="chevron-right" size={26} color={isAtMax ? Colors.textMuted : Colors.textInverse} />
+          <Feather name="arrow-right" size={22} color={isAtMax ? Colors.border : "#FFFFFF"} />
         </Pressable>
       </View>
 
