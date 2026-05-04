@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated, Text } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { FlashList } from '@shopify/flash-list';
@@ -669,7 +669,7 @@ export function OrdersScreen({ navigation }: any) {
           testID="button-date-prev"
           hitSlop={12}
         >
-          <Feather name="chevron-left" size={28} color={Colors.primary} />
+          <Text style={styles.dateNavArrow}>{'‹'}</Text>
         </Pressable>
         <Pressable
           style={styles.dateNavCenter}
@@ -697,7 +697,7 @@ export function OrdersScreen({ navigation }: any) {
           testID="button-date-next"
           hitSlop={12}
         >
-          <Feather name="chevron-right" size={28} color={isAtMax ? Colors.border : Colors.primary} />
+          <Text style={[styles.dateNavArrow, isAtMax ? styles.dateNavArrowDisabled : null]}>{'›'}</Text>
         </Pressable>
       </View>
 
@@ -765,6 +765,15 @@ const createOrdersStyles = () => StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  dateNavArrow: {
+    fontSize: 34,
+    lineHeight: 38,
+    fontWeight: '300',
+    color: '#1B4B6B',
+  },
+  dateNavArrowDisabled: {
+    color: '#B0BEC5',
   },
   dateNavCenter: {
     flexDirection: 'row',
