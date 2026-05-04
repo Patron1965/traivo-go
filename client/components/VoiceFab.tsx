@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { View, Pressable, Animated } from 'react-native';
-import { useNavigation, useNavigationState } from '@react-navigation/native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,7 @@ import { VoiceCommandOverlay } from './home/VoiceCommandOverlay';
 import { Colors } from '../constants/theme';
 import { createHomeStyles } from '../screens/HomeScreen.styles';
 import { useThemedStyles } from '../context/BrandingContext';
+import { navigationRef, navigate, getRootState } from '../lib/navigation';
 import type { Order } from '../types';
 
 const ROUTE_BLOCKLIST = new Set<string>([
@@ -33,14 +34,31 @@ function getActiveRouteName(state: any): string | undefined {
   return route?.name;
 }
 
+function useCurrentRouteName(): string | undefined {
+  const [routeName, setRouteName] = useState<string | undefined>(() =>
+    getActiveRouteName(getRootState())
+  );
+
+  useEffect(() => {
+    const unsubscribe = navigationRef.addListener('state', () => {
+      setRouteName(getActiveRouteName(getRootState()));
+    });
+    return unsubscribe;
+  }, []);
+
+  return routeName;
+}
+
+const navAdapter = {
+  navigate: (screen: string, params?: Record<string, unknown>) => navigate(screen, params),
+};
+
 export function VoiceFab() {
   const styles = useThemedStyles(createHomeStyles);
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
   const { user, isOnline } = useAuth();
-
-  const routeName = useNavigationState((state) => getActiveRouteName(state));
+  const routeName = useCurrentRouteName();
 
   const { data: orders } = useQuery<Order[]>({
     queryKey: ['/api/mobile/my-orders'],
@@ -59,16 +77,12 @@ export function VoiceFab() {
     [orders],
   );
 
-  const voice = useVoiceCommands({ navigation, activeOrders, isOnline, queryClient });
+  const voice = useVoiceCommands({ navigation: navAdapter, activeOrders, isOnline, queryClient });
 
   const isVisible = !!user && !!routeName && !ROUTE_BLOCKLIST.has(routeName);
   const isOnTab = !!routeName && TAB_ROUTES.has(routeName);
   const isOnOrderDetail = routeName === 'OrderDetail';
 
-  // Compute bottom offset:
-  // - Tab screens: clear bottom tab bar
-  // - OrderDetail: clear bottom action bar
-  // - Other stack screens: just safe area + comfortable spacing
   let bottomOffset = insets.bottom + 24;
   if (isOnTab) {
     bottomOffset = (insets.bottom || 0) + 80;
