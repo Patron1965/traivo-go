@@ -664,12 +664,12 @@ export function OrdersScreen({ navigation }: any) {
     <View style={styles.container}>
       <View style={[styles.dateNav, { marginTop: headerHeight + Spacing.sm }]}>
         <Pressable
-          style={({ pressed }) => [styles.dateNavBtn, pressed ? styles.dateNavBtnPressed : null]}
+          style={({ pressed }) => [styles.dateNavBtn, pressed ? { opacity: 0.5 } : null]}
           onPress={() => setSelectedDate(shiftDate(selectedDate, -1))}
           testID="button-date-prev"
-          hitSlop={8}
+          hitSlop={12}
         >
-          <Feather name="arrow-left" size={22} color="#FFFFFF" />
+          <Feather name="chevron-left" size={28} color={Colors.primary} />
         </Pressable>
         <Pressable
           style={styles.dateNavCenter}
@@ -689,19 +689,15 @@ export function OrdersScreen({ navigation }: any) {
           ) : null}
         </Pressable>
         <Pressable
-          style={({ pressed }) => [
-            styles.dateNavBtn,
-            isAtMax ? styles.dateNavBtnDisabled : null,
-            pressed && !isAtMax ? styles.dateNavBtnPressed : null,
-          ]}
+          style={({ pressed }) => [styles.dateNavBtn, pressed && !isAtMax ? { opacity: 0.5 } : null]}
           onPress={() => {
             if (!isAtMax) setSelectedDate(shiftDate(selectedDate, 1));
           }}
           disabled={isAtMax}
           testID="button-date-next"
-          hitSlop={8}
+          hitSlop={12}
         >
-          <Feather name="arrow-right" size={22} color={isAtMax ? Colors.border : "#FFFFFF"} />
+          <Feather name="chevron-right" size={28} color={isAtMax ? Colors.border : Colors.primary} />
         </Pressable>
       </View>
 
@@ -767,17 +763,8 @@ const createOrdersStyles = () => StyleSheet.create({
   dateNavBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  dateNavBtnPressed: {
-    backgroundColor: Colors.primaryDark,
-    opacity: 0.9,
-  },
-  dateNavBtnDisabled: {
-    backgroundColor: Colors.border,
   },
   dateNavCenter: {
     flexDirection: 'row',
