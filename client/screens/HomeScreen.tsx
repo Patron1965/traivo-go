@@ -17,7 +17,6 @@ import { useDisruptionMonitor } from '../hooks/useDisruptionMonitor';
 import { WorkTimeCard } from '../components/home/WorkTimeCard';
 import { NextOrderCard } from '../components/home/NextOrderCard';
 import { OrderPreviewList } from '../components/home/OrderPreviewList';
-import { ProgressCard } from '../components/home/ProgressCard';
 import { CarryOverBanner } from '../components/home/CarryOverBanner';
 import { SyncStatusRow } from '../components/home/SyncStatusRow';
 import { TeamPartnerBanner } from '../components/home/TeamPartnerBanner';
@@ -245,13 +244,6 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
             <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
               IDAG
             </ThemedText>
-            <ProgressCard
-              completedCount={completedCount}
-              totalCount={totalCount}
-              progress={progress}
-              summary={summary}
-              lockedCount={lockedCount}
-            />
             {taskSummary ? (
               <View style={styles.taskSummaryBadge}>
                 <Feather name="clipboard" size={14} color={Colors.primary} />
