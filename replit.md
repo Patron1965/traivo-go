@@ -64,9 +64,10 @@ Plannix GO är en React Native/Expo-mobilapp för fältpersonal (förare/teknike
 | Login | LoginScreen.tsx | Inloggning |
 
 ### Komponenter (client/components/)
-- **home/**: NextOrderCard, ProgressCard, WorkTimeCard, OrderPreviewList, TeamPartnerBanner, SyncStatusRow, BreakSuggestionCard, TenMinWarningCard, CarryOverBanner, StatisticsButton, WeatherWidget (oanvänd), VoiceCommandOverlay
+- **home/**: NextOrderCard, ProgressCard, WorkTimeCard, OrderPreviewList, TeamPartnerBanner, SyncStatusRow, BreakSuggestionCard, TenMinWarningCard, CarryOverBanner, WeatherWidget (oanvänd), VoiceCommandOverlay
 - **urgent/**: UrgentJobModal, UrgentJobBanner
-- **UI**: Card, ThemedText, ThemedView, StatusBadge, HamburgerMenu, OfflineIndicator, MockIndicator, ScreenErrorBoundary, ErrorBoundary
+- **UI**: Card, ThemedText, ThemedView, StatusBadge, OfflineIndicator, MockIndicator, ScreenErrorBoundary, ErrorBoundary, NotificationBellButton, HeaderRightButtons, VoiceFab
+- **OBS:** HamburgerMenu borttagen (ersatt av "Mer"-fliken), StatisticsButton borttagen (finns i Mer-menyn)
 
 ### API-versionering
 - **v1-prefix:** Alla endpoints använder `/api/v1/` prefix (t.ex. `/api/v1/mobile/login`)
@@ -113,12 +114,13 @@ Tilldelad (planerad_resurs/planerad_las) → Starta resa (dispatched) → På pl
 
 **Avslutade statusar i "Klar"-filtret:** utford, completed, avslutad, fakturerad
 
-### WebSocket (v1)
-- **Anslutning:** Token exchange via `POST /api/v1/notifications/token` → `wss://<host>/ws/notifications?token=<ws-token>`
+### WebSocket (v1) — autentiserat
+- **Anslutning:** Bearer-token valideras → `POST /api/v1/notifications/token` → engångs-wsToken → Socket.IO auth handshake
 - **Heartbeat:** Skicka `{ type: "ping" }` var 30:e sekund, svar: `{ type: "pong", timestamp }`
 - **Events (server→app):** connected, pong, job_assigned, job_updated, job_cancelled, schedule_changed, priority_changed, position_update, route_update, order:updated, anomaly_alert, route_optimized, optimization_complete, optimization_failed, notification
-- **Events (app→server):** ping, position_update
-- **Reconnect:** Exponentiell backoff (10s → 20s → 40s, max 5 min)
+- **Events (app→server):** ping, position_update (broadcastas till autentiserat tenant-rum)
+- **Room-join säkerhet:** resourceId/tenantId härleds från server-verifierad token; teamId valideras mot allowedTeamIds-whitelist
+- **Reconnect:** Exponentiell backoff (1s → 2s → 4s… max 30s); auth-fel skippar reconnect
 
 ### Nyckeltyper (client/types/index.ts)
 - **Order:** Fullständig ordermodell med cachedValue/cachedCost (öre), artiklar med resolvedPrice
@@ -158,16 +160,30 @@ Tilldelad (planerad_resurs/planerad_las) → Starta resa (dispatched) → På pl
 - Fält: `cachedValue`, `cachedCost` (order), `resolvedPrice` (artikel)
 - Tidsuppskattningar: 0 eller null visas som "Ej angiven"
 
+## Säkerhet (implementerat)
+- **Mobile API auth:** `requireMobileAuth`-middleware skyddar alla skyddade endpoints; identitet härleds server-side, inte från klientkropp
+- **AI-proxy:** `requireAuth` + `aiRateLimit` (20 req/min per principal) på `/api/v1/mobile/ai` och `/api/mobile/ai`; max_tokens caps per anropstyp
+- **WebSocket:** Engångs-wsToken, server-verifierad identity, room-join whitelist
+- **Planner-dashboard:** `plannerAuthMiddleware` kräver `PLANNER_API_KEY`; cookie-skyddad karta; direktåtkomst till HTML-templates blockerad
+- **Beroenden:** 0 kritiska/höga CVE (27 moderate/low kvarstår — blockeras av breaking changes i expo/vite/pm2)
+- **IDOR-fixar:** /inspections/:orderId/photos, /orders/:id/time-entries, /time-summary, /statistics — alla scopade till autentiserat resourceId
+
 ## Kända begränsningar
 - Kartöverlagring (popup-positionering) kan behöva finjusteras
 - WeatherWidget-komponenten finns men används inte
-- Röstkommandon (VoiceCommandOverlay) har ingen synlig FAB-knapp (borttagen)
+- Voice-FAB (VoiceFab) döljs på inputtunga skärmar via ROUTE_BLOCKLIST
 
 ## Viktiga noteringar
 - **Port-konflikter:** Port 5000 kan kräva `fuser -k 5000/tcp`
 - **GitHub:** `git push github main --force` → `Patron1965/plannix-one.git`
 - **Bundle-cache:** Servern skickar no-cache headers — stäng appen helt på telefonen för att få ny version
 - **Felhantering:** Matchar mot HTTP-statuskoder (401, 403, 404, 500), inte felmeddelande-strängar
+
+## Navigation (uppdaterad)
+- **Tab-bar:** Hem · Uppdrag · Karta · Team · Mer
+- **Mer-skärmen (MoreScreen.tsx):** tre sektioner: Mitt arbete (Att göra, Dagsrapport, Mina avvikelser, Kundrapporter), Verktyg (AI, Statistik, Aviseringar), Konto (Profil, Inställningar, Logga ut)
+- **VoiceFab:** global mikrofonknapp renderas i RootNavigator, döljs på input-tunga skärmar via ROUTE_BLOCKLIST
+- **NotificationBellButton + HeaderRightButtons:** delad header-right på alla flikar och stack-skärmar
 
 ## Live-tema (BrandingContext)
 - **Hook:** Skärmar/komponenter använder `useThemedStyles(factory)` från `client/context/BrandingContext.tsx` så att stilar räknas om i samma render när tenant-branding ändras (ingen unmount/remount).
