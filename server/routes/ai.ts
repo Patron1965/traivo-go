@@ -39,7 +39,7 @@ router.post('/chat', async (req, res) => {
       }
     }
 
-    const systemPrompt = `Du är "Plannix Assist", en AI-assistent för fältservicetekniker inom avfallshantering och logistik.
+    const systemPrompt = `Du är "Traivo Assist", en AI-assistent för fältservicetekniker inom avfallshantering och logistik.
 
 Du har tillgång till kontext om aktuella ordrar, adresser, artiklar, kontaktpersoner och annat relevant för dagens arbete.
 
@@ -95,7 +95,7 @@ router.post('/chat/stream', async (req, res) => {
       }
     }
 
-    const systemPrompt = `Du är "Plannix Assist", en AI-assistent för fältservicetekniker inom avfallshantering och logistik.
+    const systemPrompt = `Du är "Traivo Assist", en AI-assistent för fältservicetekniker inom avfallshantering och logistik.
 
 Du har tillgång till kontext om aktuella ordrar, adresser, artiklar, kontaktpersoner och annat relevant för dagens arbete.
 

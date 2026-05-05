@@ -205,7 +205,7 @@ app.get('/api/v1/mobile/app-config', (_req, res) => {
       tabs: ['home', 'orders', 'todo', 'map', 'report'],
       hamburgerMenu: ['settings', 'team', 'statistics', 'notifications', 'deviations'],
     },
-    tenant: { name: 'Plannix Demo', industry: 'waste_management' },
+    tenant: { name: 'Traivo Demo', industry: 'waste_management' },
   });
 });
 
@@ -239,7 +239,7 @@ function loadAppJson() {
     cachedAppJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'app.json'), 'utf-8'));
   } catch (e) {
     console.error('Failed to load app.json:', e);
-    cachedAppJson = { expo: { name: 'Plannix GO', slug: 'fltapp', splash: {} } };
+    cachedAppJson = { expo: { name: 'Traivo Go', slug: 'fltapp', splash: {} } };
   }
 }
 
@@ -499,12 +499,12 @@ app.get('/', (req, res) => {
     const landingPath = path.join(templatesDir, 'landing-page.html');
     res.sendFile(landingPath, (err) => {
       if (err && !res.headersSent) {
-        res.status(200).send(`<!DOCTYPE html><html><head><title>Plannix GO</title></head><body><h1>Plannix GO API</h1><p>Server is running.</p></body></html>`);
+        res.status(200).send(`<!DOCTYPE html><html><head><title>Traivo Go</title></head><body><h1>Traivo Go API</h1><p>Server is running.</p></body></html>`);
       }
     });
   } catch (e) {
     if (!res.headersSent) {
-      res.status(200).send(`<!DOCTYPE html><html><head><title>Plannix GO</title></head><body><h1>Plannix GO API</h1><p>Server is running.</p></body></html>`);
+      res.status(200).send(`<!DOCTYPE html><html><head><title>Traivo Go</title></head><body><h1>Traivo Go API</h1><p>Server is running.</p></body></html>`);
     }
   }
 });
@@ -543,12 +543,12 @@ server.listen(PORT, '0.0.0.0', () => {
 
   console.log('');
   console.log('=============================================');
-  console.log(`  PLANNIX GO SERVER — ${mockMode ? 'MOCK-LAGE' : 'LIVE-LAGE'}`);
+  console.log(`  TRAIVO GO SERVER — ${mockMode ? 'MOCK-LAGE' : 'LIVE-LAGE'}`);
   console.log('=============================================');
   console.log(`  Port: ${PORT}`);
   if (mockMode) {
     console.log('  Lage: MOCK (returnerar testdata)');
-    console.log('  Tips: Satt PLANNIX_API_URL for att ansluta till Plannix One');
+    console.log('  Tips: Satt PLANNIX_API_URL for att ansluta till Traivo One');
     if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
       console.warn('');
       console.warn('  [SECURITY WARNING] AI_INTEGRATIONS_OPENAI_API_KEY is set while');
