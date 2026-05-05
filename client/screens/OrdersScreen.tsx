@@ -146,6 +146,41 @@ function canSwipe(order: Order): boolean {
   return true;
 }
 
+const CONFLICT_FINISHED_STATUSES: OrderStatus[] = ['utford', 'completed', 'avslutad', 'fakturerad', 'cancelled', 'failed', 'impossible'];
+const CONFLICT_ACTIVE_STATUSES: OrderStatus[] = ['dispatched', 'en_route', 'in_progress', 'on_site', 'paborjad'];
+
+function getOrderTimeWindowMs(order: Order): [number, number] | null {
+  let start: number | null = null;
+  let end: number | null = null;
+  if (order.scheduledStart) {
+    start = new Date(order.scheduledStart).getTime();
+  } else if (order.scheduledDate && (order.scheduledTimeStart || order.scheduledStartTime)) {
+    const t = order.scheduledTimeStart || order.scheduledStartTime;
+    start = new Date(`${order.scheduledDate}T${t}`).getTime();
+  }
+  if (order.scheduledEnd) {
+    end = new Date(order.scheduledEnd).getTime();
+  } else if (order.scheduledDate && (order.scheduledTimeEnd || order.scheduledEndTime)) {
+    const t = order.scheduledTimeEnd || order.scheduledEndTime;
+    end = new Date(`${order.scheduledDate}T${t}`).getTime();
+  } else if (start && order.estimatedDuration && order.estimatedDuration > 0) {
+    end = start + order.estimatedDuration * 60 * 1000;
+  }
+  if (!start || !end || end <= start) return null;
+  return [start, end];
+}
+
+function formatTimeMs(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+interface ConflictInfo {
+  orderNumber: string;
+  timeRange: string;
+  severity: 'warning' | 'danger';
+}
+
 function SwipeableOrderCard({
   order,
   onPress,
@@ -154,6 +189,7 @@ function SwipeableOrderCard({
   travelTime,
   isFirstSwipeable,
   isEscalatedUrgent,
+  conflictInfo,
 }: {
   order: Order;
   onPress: () => void;
@@ -162,6 +198,7 @@ function SwipeableOrderCard({
   travelTime?: string | null;
   isFirstSwipeable?: boolean;
   isEscalatedUrgent?: boolean;
+  conflictInfo?: ConflictInfo;
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const translateX = useSharedValue(0);
@@ -282,6 +319,7 @@ function SwipeableOrderCard({
                   travelTime={travelTime}
                   isFirstSwipeable={isFirstSwipeable}
                   isEscalatedUrgent={isEscalatedUrgent}
+                  conflictInfo={conflictInfo}
                 />
               </Pressable>
             </Animated.View>
@@ -297,6 +335,7 @@ function SwipeableOrderCard({
             travelTime={travelTime}
             isFirstSwipeable={false}
             isEscalatedUrgent={isEscalatedUrgent}
+            conflictInfo={conflictInfo}
           />
         </Pressable>
       )}
@@ -312,6 +351,7 @@ function OrderCardContent({
   travelTime,
   isFirstSwipeable,
   isEscalatedUrgent,
+  conflictInfo,
 }: {
   order: Order;
   completedSteps: number;
@@ -320,6 +360,7 @@ function OrderCardContent({
   travelTime?: string | null;
   isFirstSwipeable?: boolean;
   isEscalatedUrgent?: boolean;
+  conflictInfo?: ConflictInfo;
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const finished = isFinishedOrder(order.status);
@@ -350,7 +391,7 @@ function OrderCardContent({
   })();
 
   return (
-    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null]}>
+    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null]}>
       <View style={[styles.statusStripe, { backgroundColor: getStatusBorderColor(order.status) }]} />
       {finished ? (
         <View style={styles.finishedCheckOverlay}>
@@ -458,6 +499,15 @@ function OrderCardContent({
                   <Feather name="clock" size={10} color={Colors.warning} />
                   <ThemedText variant="caption" color={Colors.warning} style={styles.tagText}>
                     {restrictionText}
+                  </ThemedText>
+                </View>
+              ) : null}
+
+              {conflictInfo ? (
+                <View style={[styles.dependencyTag, { backgroundColor: conflictInfo.severity === 'danger' ? Colors.dangerLight : Colors.warningLight }]}>
+                  <Feather name="alert-triangle" size={10} color={conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning} />
+                  <ThemedText variant="caption" color={conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning} style={styles.tagText} numberOfLines={1}>
+                    {`Krockar med ${conflictInfo.orderNumber} ${conflictInfo.timeRange}`}
                   </ThemedText>
                 </View>
               ) : null}
@@ -606,6 +656,39 @@ export function OrdersScreen({ navigation }: any) {
 
   const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad'];
 
+  const conflictMap = useMemo(() => {
+    const map = new Map<string | number, ConflictInfo>();
+    const candidates = (orders || []).filter(o => !CONFLICT_FINISHED_STATUSES.includes(o.status));
+    for (let i = 0; i < candidates.length; i++) {
+      for (let j = i + 1; j < candidates.length; j++) {
+        const a = candidates[i];
+        const b = candidates[j];
+        const wa = getOrderTimeWindowMs(a);
+        const wb = getOrderTimeWindowMs(b);
+        if (!wa || !wb) continue;
+        const [aStart, aEnd] = wa;
+        const [bStart, bEnd] = wb;
+        if (aStart < bEnd && bStart < aEnd) {
+          if (!map.has(a.id)) {
+            map.set(a.id, {
+              orderNumber: b.orderNumber,
+              timeRange: `${formatTimeMs(bStart)}–${formatTimeMs(bEnd)}`,
+              severity: CONFLICT_ACTIVE_STATUSES.includes(a.status) ? 'danger' : 'warning',
+            });
+          }
+          if (!map.has(b.id)) {
+            map.set(b.id, {
+              orderNumber: a.orderNumber,
+              timeRange: `${formatTimeMs(aStart)}–${formatTimeMs(aEnd)}`,
+              severity: CONFLICT_ACTIVE_STATUSES.includes(b.status) ? 'danger' : 'warning',
+            });
+          }
+        }
+      }
+    }
+    return map;
+  }, [orders]);
+
   const filteredOrders = useMemo(() => {
     const sorted = [...((orders || []).filter(o => o.status !== 'cancelled'))].sort((a, b) => {
       const aFinished = FINISHED_STATUSES.includes(a.status);
@@ -656,9 +739,10 @@ export function OrdersScreen({ navigation }: any) {
         travelTime={travelTime}
         isFirstSwipeable={order.id === firstSwipeableId}
         isEscalatedUrgent={isEscalated}
+        conflictInfo={conflictMap.get(order.id)}
       />
     );
-  }, [currentPosition, navigation, handleAdvance, handleDeviation, firstSwipeableId, trafficLegMap, escalatedOrderId]);
+  }, [currentPosition, navigation, handleAdvance, handleDeviation, firstSwipeableId, trafficLegMap, escalatedOrderId, conflictMap]);
 
   return (
     <View style={styles.container}>

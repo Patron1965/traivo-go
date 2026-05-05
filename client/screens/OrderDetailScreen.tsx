@@ -402,6 +402,9 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const [showAllTimeEntries, setShowAllTimeEntries] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  const prevResourceIdRef = useRef<string | number | undefined>(undefined);
+  const [reassignWarning, setReassignWarning] = useState(false);
+
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: [`/api/mobile/orders/${orderId}`],
   });
@@ -415,6 +418,22 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const rawActiveEntry = timeEntries?.find(e => e.endedAt === null) || null;
   const activeEntry = rawActiveEntry && (Date.now() - new Date(rawActiveEntry.startedAt).getTime()) < MAX_TIMER_SECONDS * 1000
     ? rawActiveEntry : null;
+
+  const REASSIGN_ACTIVE_STATUSES: OrderStatus[] = ['dispatched', 'en_route', 'in_progress', 'on_site', 'paborjad'];
+
+  useEffect(() => {
+    if (!order) return;
+    const prev = prevResourceIdRef.current;
+    const curr = order.resourceId;
+    if (
+      prev !== undefined &&
+      String(prev) !== String(curr) &&
+      REASSIGN_ACTIVE_STATUSES.includes(order.status)
+    ) {
+      setReassignWarning(true);
+    }
+    prevResourceIdRef.current = curr;
+  }, [order?.resourceId, order?.status]);
 
   useEffect(() => {
     if (activeEntry) {
@@ -730,6 +749,31 @@ export function OrderDetailScreen({ route, navigation }: any) {
             ) : null}
           </View>
         </View>
+
+        {reassignWarning ? (
+          <Card style={styles.reassignCard}>
+            <View style={styles.alertRow}>
+              <Feather name="alert-triangle" size={20} color={Colors.warning} />
+              <View style={styles.alertTextContainer}>
+                <ThemedText variant="subheading" color={Colors.warning}>
+                  Uppdraget har omfördelats
+                </ThemedText>
+                <ThemedText variant="caption" color={Colors.textSecondary}>
+                  Kontakta dispatch innan du fortsätter
+                </ThemedText>
+              </View>
+              <Pressable
+                onPress={() => setReassignWarning(false)}
+                style={styles.reassignDismiss}
+                testID="button-dismiss-reassign"
+                accessibilityRole="button"
+                accessibilityLabel="Stäng varning"
+              >
+                <Feather name="x" size={18} color={Colors.textSecondary} />
+              </Pressable>
+            </View>
+          </Card>
+        ) : null}
 
         {activeEntry ? (
           <Card style={styles.timerCard}>
@@ -1417,6 +1461,12 @@ const createOrderDetailStyles = () => StyleSheet.create({
   execCodeText: {
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
+  },
+  reassignCard: {
+    backgroundColor: Colors.warningLight,
+  },
+  reassignDismiss: {
+    padding: Spacing.xs,
   },
   lockedCard: {
     backgroundColor: Colors.dangerLight,

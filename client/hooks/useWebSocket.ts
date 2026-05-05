@@ -42,6 +42,14 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
   const backoffRef = useRef(INITIAL_BACKOFF_MS);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ordersInvalidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleOrdersInvalidate = useCallback(() => {
+    if (ordersInvalidateTimerRef.current) clearTimeout(ordersInvalidateTimerRef.current);
+    ordersInvalidateTimerRef.current = setTimeout(() => {
+      queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+    }, 500);
+  }, [queryClient]);
 
   const addHandler = useCallback((handler: EventHandler) => {
     handlersRef.current.push(handler);
@@ -188,14 +196,14 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
       socket.on('order:updated', (data: any) => {
         emitEvent(connId, 'order:updated', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${data.orderId}`] });
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
       });
 
       socket.on('order:assigned', (data: any) => {
         emitEvent(connId, 'order:assigned', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
       });
 
@@ -205,7 +213,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
           queryClient.invalidateQueries({ queryKey: ['/api/mobile/jobs/urgent/active'] });
         }
         emitEvent(connId, 'job_assigned', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/notifications'] });
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/notifications/count'] });
@@ -213,25 +221,25 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
       socket.on('job_updated', (data: any) => {
         emitEvent(connId, 'job_updated', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${data.orderId}`] });
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
       });
 
       socket.on('job_cancelled', (data: any) => {
         emitEvent(connId, 'job_cancelled', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
       });
 
       socket.on('schedule_changed', (data: any) => {
         emitEvent(connId, 'schedule_changed', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
       });
 
       socket.on('priority_changed', (data: any) => {
         emitEvent(connId, 'priority_changed', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${data.orderId}`] });
       });
 
@@ -253,7 +261,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
       socket.on('team:order_updated', (data: any) => {
         emitEvent(connId, 'team:order_updated', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${data.orderId}`] });
       });
 
@@ -274,13 +282,13 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
       socket.on('route:optimized', (data: any) => {
         emitEvent(connId, 'route:optimized', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/route'] });
       });
 
       socket.on('route_optimized', (data: any) => {
         emitEvent(connId, 'route:optimized', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/route'] });
       });
 
@@ -294,7 +302,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
 
       socket.on('job:urgent:assigned', (data: any) => {
         emitEvent(connId, 'job:urgent:assigned', data);
-        queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+        scheduleOrdersInvalidate();
         queryClient.invalidateQueries({ queryKey: ['/api/mobile/jobs/urgent/active'] });
       });
 

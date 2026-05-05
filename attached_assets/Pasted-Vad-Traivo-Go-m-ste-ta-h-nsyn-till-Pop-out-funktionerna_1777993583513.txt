@@ -1,0 +1,50 @@
+Vad Traivo Go måste ta hänsyn till
+Pop-out-funktionerna (Task #358 + #362) är rena webbläsar-funktioner och berör inte mobilappen direkt — men de förändrar tempot och frekvensen av planeringsändringar, och det får konsekvenser i Go.
+
+1. Realtids-mottagning av tilldelningar
+Planeraren kan nu tilldela uppgifter mycket snabbare — antingen via slot-picker mellan fönster, eller genom drag-drop som auto-tilldelar när man släpper över ett annat fönster. Det innebär att en fältare kan få flera nya uppgifter inom några sekunder.
+
+Go behöver:
+
+Reagera på workOrders-uppdateringar via WebSocket (/socket.io är redan etablerad), inte enbart pull-to-refresh.
+Throttla sin re-render av "Mina uppgifter" till ca 500 ms så listan inte flimrar vid snabba batch-tilldelningar.
+2. Push-notifikationer kan bli intensiva
+Varje cross-window-tilldelning triggar samma notifieringsflöde som en vanlig tilldelning. Risk för push-spam när planeraren drar fem ordrar i rad.
+
+Go behöver:
+
+Debouncing/grupperade push-notiser ("Du har fått 5 nya uppgifter idag" istället för 5 separata).
+Lokal aggregering i appens notiscenter.
+3. Konflikter visas inte i planeraren — Go måste varna själv
+Auto-assign vid drag mellan fönster hoppar över konflikt-dialogerna (uppföljning #363) för att hålla flödet snabbt. Det betyder att en fältare kan få två överlappande uppgifter samma tid utan att planeraren upptäckt det.
+
+Go behöver:
+
+Konflikt-indikator (gul/röd kant) på kort som tidsmässigt överlappar varandra.
+Tydlig "Krockar med X 09:00–10:30"-text.
+4. Pågående arbete ska skyddas
+Med snabbare drag-flöden ökar risken att en uppgift som redan startats i fält får sin tilldelning ändrad mitt under utförande. Backend bör avvisa eller varna, men Go bör också:
+
+Visa en banner "Denna uppgift har omfördelats av planeraren — kontakta dispatch innan du fortsätter" om resourceId ändras medan executionStatus är pågående.
+Inte ta bort uppgiften från listan tyst.
+5. Tider sätts automatiskt — ingen default 08:00
+När planeraren släpper en hel-dag-uppgift via auto-assign beräknas scheduledStartTime automatiskt utifrån nästa lediga slot.
+
+Go måste:
+
+Visa exakt det scheduledStartTime som backend returnerar.
+Aldrig falla tillbaka på hårdkodad starttid (08:00, 09:00).
+Visa "Tid ej satt" tydligt om fältet är null.
+6. Optimistiska updates ska undvikas i Go
+Planerar-pop-outen visar success-toast först efter att backend bekräftat (onSuccess). Samma princip måste gälla i Go — visa aldrig en uppgift i "Mina uppgifter" innan servern bekräftat tilldelningen, annars kan den försvinna igen vid fel.
+
+7. Pop-out-funktionen i sig påverkar inte Go
+Mobilappen har ingen motsvarighet till pop-out-fönster och behöver inte få någon. Slot-picker-UI:t i kalender-toolbaren är heller inte aktuellt för mobil — fältaren behöver inte tilldela själv.
+
+8. Datafält att lyssna på
+Tre fält ändras av cross-window-flöden och måste prenumereras på i Go:
+
+workOrders.resourceId — vem som ska göra jobbet
+workOrders.teamId — om laget byter
+workOrders.scheduledDate + workOrders.scheduledStartTime — när det ska göras
+Sammanfattning: Pop-out-funktionen är en webbläsar-feature, men den accelererar tilldelningstempot och kringgår konfliktvarningar. Go måste därför vara mer reaktiv (realtidssynk), mer skyddande (konflikt-indikatorer + varning vid pågående arbete) och mer pålitlig (inga optimistiska updates, inga hårdkodade tider).
