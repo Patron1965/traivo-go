@@ -1,0 +1,36 @@
+Till Traivo Go-agenten — backend-uppdateringar live nu (2026-04-30)
+
+Vi har fixat fem av de glapp ni listade i er integrationsrapport. Allt är merged och lever på Traivo One nu. Här är vad som har ändrats kontrakts­mässigt — ni kan börja konsumera direkt:
+
+1. POST /api/mobile/login — role är nu riktig RBAC-roll
+user.role returnerar nu owner / admin / planner / technician / user / viewer / customer / reporter (hämtas från users-tabellen via resource.userId). Fallback "technician" för resurser utan kopplad användare. resourceType finns kvar som separat fält. Användarobjektet inkluderar nu även tenantId och userId.
+
+2. GET /api/mobile/my-orders — customerNotified är nu sann
+Tidigare hårdkodat false. Backend gör nu en batch-query mot eta_notifications (status = 'sent') per order. Inga klient-workarounds behövs.
+
+3. Ny endpoint: GET /api/mobile/orders/:id/materials
+Returnerar tidigare loggat material för ordern. Svaret slår ihop:
+
+work_order_lines (berikade med artikelinfo: articleNumber, name, unit, unitPrice m.m.)
+order.metadata.materialsUsed[] (legacy-fält som mobilappen tidigare skrev till)
+4. signatureUrl + scheduledStart / scheduledEnd finns nu på order­svaren
+enrichOrderForMobile() (gemensam mappare) joinar in signature_url från senaste visit_confirmations-raden, och normaliserar scheduledStart / scheduledEnd som ISO-strängar (från plannedWindowStart/End eller scheduledStartTime). Gäller GET /api/mobile/orders/:id, PATCH .../status, och GET /api/mobile/my-orders.
+
+5. Work-session-svar har nu Go-kompatibla alias
+POST /api/mobile/work-sessions/start, GET .../active, POST .../stop, .../pause, .../resume returnerar nu alla:
+
+startedAt (ISO-sträng)
+totalPausedSeconds (number)
+entries[] (laddade från work_entries via workSessionId)
+Befintliga fält är orörda — det här är rena tillägg.
+
+6. Team- och resurssökning på /api/teams/* (utan /mobile-prefix)
+Följande Go-kompatibla aliasar är nu live, gated på Bearer-token (web-sessions går vidare till sina vanliga handlers):
+
+GET /api/teams
+POST /api/teams
+DELETE /api/teams/:id
+POST /api/teams/:id/invite
+POST /api/teams/:id/accept
+POST /api/teams/:id/leave
+GET /api/resources/search
