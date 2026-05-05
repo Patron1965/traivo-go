@@ -5,7 +5,7 @@ const router = Router();
 
 const PLANNIX_DEFAULT_BRANDING = {
   tenantId: 'plannix-demo',
-  companyName: 'Plannix',
+  companyName: 'Traivo',
   logoUrl: null as string | null,
   colors: {
     primary: '#1B4B6B',

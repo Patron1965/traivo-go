@@ -322,7 +322,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
       </Card>
 
       <ThemedText variant="caption" color={Colors.textMuted} style={styles.versionText}>
-        Plannix Go v2.0 | Field Service
+        Traivo Go v2.0 | Field Service
       </ThemedText>
 
       <Modal

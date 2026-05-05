@@ -263,7 +263,7 @@ export function MoreScreen() {
         ))}
 
         <ThemedText variant="caption" color={Colors.textMuted} style={styles.versionText}>
-          Plannix Go v2.0
+          Traivo Go v2.0
         </ThemedText>
       </ScrollView>
 

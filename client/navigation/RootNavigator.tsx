@@ -215,7 +215,7 @@ export function RootNavigator() {
             <Stack.Screen
               name="AIAssistant"
               options={{
-                headerTitle: 'Plannix Assist',
+                headerTitle: 'Traivo Assist',
                 headerStyle: { backgroundColor: Colors.surface },
                 headerShadowVisible: true,
               }}

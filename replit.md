@@ -1,7 +1,7 @@
-# Plannix GO — Mobilapp för fältpersonal
+# Traivo Go — Mobilapp för fältpersonal
 
 ## Översikt
-Plannix GO är en React Native/Expo-mobilapp för fältpersonal (förare/tekniker) inom nordisk avfallshantering. Appen är byggd för att fungera med Plannix One-backenden och erbjuder offline-first-funktionalitet, GPS-spårning, materialloggning, avvikelserapportering, realtidsuppdateringar via WebSocket, AI-assistent och komplett akut jobbhantering.
+Traivo Go är en React Native/Expo-mobilapp för fältpersonal (förare/tekniker) inom nordisk avfallshantering. Appen är byggd för att fungera med Traivo One-backenden och erbjuder offline-first-funktionalitet, GPS-spårning, materialloggning, avvikelserapportering, realtidsuppdateringar via WebSocket, AI-assistent och komplett akut jobbhantering.
 
 ## Användarpreferenser
 - **Språk:** Svenska (sv) i hela UI:t

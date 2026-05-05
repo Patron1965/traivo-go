@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Plannix GO",
+    "name": "Traivo Go",
     "slug": "fltapp",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -17,9 +17,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.fltapp.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "Plannix GO behöver kameran för att ta bilder av objekt och avvikelser",
-        "NSLocationWhenInUseUsageDescription": "Plannix GO behöver din position för GPS-tracking och navigering",
-        "NSPhotoLibraryUsageDescription": "Plannix GO behöver åtkomst till dina foton för att bifoga bilder"
+        "NSCameraUsageDescription": "Traivo Go behöver kameran för att ta bilder av objekt och avvikelser",
+        "NSLocationWhenInUseUsageDescription": "Traivo Go behöver din position för GPS-tracking och navigering",
+        "NSPhotoLibraryUsageDescription": "Traivo Go behöver åtkomst till dina foton för att bifoga bilder"
       }
     },
     "android": {

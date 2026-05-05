@@ -532,7 +532,7 @@ const MOCK_NOTIFICATIONS: MockNotification[] = [
   { id: 5, type: 'status_change', title: 'Order uppdaterad', body: 'WO-2026-0453 har ändrats till "Pågår" av planeraren.', read: true, createdAt: h(8), relatedOrderId: 3 },
   { id: 6, type: 'sign_off_complete', title: 'Kundkvittering mottagen', body: 'Kunden har signerat WO-2026-0451.', read: true, createdAt: h(24), relatedOrderId: 1 },
   { id: 7, type: 'material_update', title: 'Materiallager uppdaterat', body: 'Artikeln "Plastkärl 370L" har fyllts på i lagret.', read: true, createdAt: h(26) },
-  { id: 8, type: 'system', title: 'Appuppdatering tillgänglig', body: 'Plannix Go v2.4 finns nu tillgänglig med förbättrad GPS-precision.', read: true, createdAt: h(48) },
+  { id: 8, type: 'system', title: 'Appuppdatering tillgänglig', body: 'Traivo Go v2.4 finns nu tillgänglig med förbättrad GPS-precision.', read: true, createdAt: h(48) },
   { id: 9, type: 'order_assigned', title: 'Nytt uppdrag tilldelat', body: 'WO-2026-0455 — Södertälje Hamn har tilldelats dig.', read: true, createdAt: h(50), relatedOrderId: 5 },
   { id: 10, type: 'schedule_change', title: 'Prioritet ändrad', body: 'WO-2026-0454 har fått högre prioritet.', read: true, createdAt: h(72), relatedOrderId: 4 },
   { id: 11, type: 'schedule_published', title: 'Nytt veckoschema publicerat', body: 'Ditt schema för v18 (27 apr–3 maj) är publicerat. Första uppdraget mån 27 apr 07:30.', read: false, createdAt: h(0.2), metadata: { periodStart: '2026-04-27', periodEnd: '2026-05-03', jobCount: 18 } },

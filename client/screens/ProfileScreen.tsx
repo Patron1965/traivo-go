@@ -365,7 +365,7 @@ export function ProfileScreen() {
             <View style={[styles.menuIcon, { backgroundColor: Colors.infoLight }]}>
               <Feather name="info" size={16} color={Colors.info} />
             </View>
-            <ThemedText variant="body">Om Plannix Go</ThemedText>
+            <ThemedText variant="body">Om Traivo Go</ThemedText>
           </View>
           <Feather name="chevron-right" size={18} color={Colors.textMuted} />
         </Pressable>
@@ -383,7 +383,7 @@ export function ProfileScreen() {
       </Pressable>
 
       <ThemedText variant="caption" color={Colors.textMuted} style={styles.versionText}>
-        Plannix GO v1.0.0
+        Traivo Go v1.0.0
       </ThemedText>
 
       <Modal

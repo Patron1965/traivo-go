@@ -29,8 +29,8 @@ export interface TestBrandingEventDetail {
 }
 
 const PLANNIX_DEFAULT_BRANDING: TenantBranding = {
-  tenantId: 'plannix-default',
-  companyName: 'Plannix',
+  tenantId: 'traivo-default',
+  companyName: 'Traivo',
   logoUrl: null,
   colors: { ...PLANNIX_DEFAULT_BRAND_COLORS },
 };
