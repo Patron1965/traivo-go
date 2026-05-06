@@ -4,7 +4,7 @@ import {
   IS_MOCK_MODE, plannixFetch, getAuthHeader,
   haversineDistance, parseCoordPoints, simplifyCoordinates, buildFallbackResponse,
 } from './proxyHelper';
-import { routingRateLimit } from '../../middleware/routingRateLimit';
+import { routingRateLimit, optimizationSubmitRateLimit, optimizationPollRateLimit } from '../../middleware/routingRateLimit';
 
 interface CoordPoint {
   lat: number;
@@ -331,7 +331,7 @@ router.get('/route-optimized', routingRateLimit, async (req: Request, res: Respo
 
 const mockOptJobs = new Map<string, { status: string; progress: number; createdAt: number }>();
 
-router.post('/optimize-route', async (req: Request, res: Response) => {
+router.post('/optimize-route', optimizationSubmitRateLimit, async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
     const jobId = `opt-${Date.now()}`;
     mockOptJobs.set(jobId, { status: 'completed', progress: 100, createdAt: Date.now() });
@@ -350,7 +350,7 @@ router.post('/optimize-route', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/optimize-route/:jobId/status', async (req: Request, res: Response) => {
+router.get('/optimize-route/:jobId/status', optimizationPollRateLimit, async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
     const job = mockOptJobs.get(req.params.jobId);
     return res.json(job || { status: 'completed', progress: 100 });
@@ -366,7 +366,7 @@ router.get('/optimize-route/:jobId/status', async (req: Request, res: Response) 
   }
 });
 
-router.get('/optimize-route/:jobId/result', async (req: Request, res: Response) => {
+router.get('/optimize-route/:jobId/result', optimizationPollRateLimit, async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
     return res.json({ success: true, optimizedRoute: null });
   }
@@ -438,7 +438,7 @@ router.get('/route-metrics/today', async (_req: Request, res: Response) => {
   }
 });
 
-router.post('/distance', async (req: Request, res: Response) => {
+router.post('/distance', routingRateLimit, async (req: Request, res: Response) => {
   const { fromLat, fromLng, toLat, toLng } = req.body;
   if (fromLat == null || fromLng == null || toLat == null || toLng == null) {
     return res.status(400).json({ error: 'fromLat, fromLng, toLat, toLng krävs' });

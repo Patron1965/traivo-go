@@ -5,43 +5,61 @@ interface RateLimitEntry {
   windowStart: number;
 }
 
-const store = new Map<string, RateLimitEntry>();
-
-const WINDOW_MS = 60 * 1000;
-const MAX_REQUESTS_PER_WINDOW = 10;
-
-function cleanup(): void {
-  const now = Date.now();
-  for (const [key, entry] of store.entries()) {
-    if (now - entry.windowStart > WINDOW_MS * 2) {
-      store.delete(key);
+function createStore() {
+  const store = new Map<string, RateLimitEntry>();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of store.entries()) {
+      if (now - entry.windowStart > 120_000) {
+        store.delete(key);
+      }
     }
-  }
+  }, 5 * 60 * 1000);
+  return store;
 }
 
-setInterval(cleanup, 5 * 60 * 1000);
+function makeRateLimiter(maxRequests: number, windowMs: number, errorMessage: string) {
+  const store = createStore();
+  return function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): void {
+    const resourceId = res.locals.mobileResourceId as string | undefined;
+    const ip = req.ip || 'unknown';
+    const key = resourceId ? `resource:${resourceId}` : `ip:${ip}`;
 
-export function routingRateLimit(req: Request, res: Response, next: NextFunction): void {
-  const resourceId = res.locals.mobileResourceId as string | undefined;
-  const ip = req.ip || 'unknown';
-  const key = resourceId ? `resource:${resourceId}` : `ip:${ip}`;
+    const now = Date.now();
+    const entry = store.get(key);
 
-  const now = Date.now();
-  const entry = store.get(key);
+    if (!entry || now - entry.windowStart > windowMs) {
+      store.set(key, { count: 1, windowStart: now });
+      next();
+      return;
+    }
 
-  if (!entry || now - entry.windowStart > WINDOW_MS) {
-    store.set(key, { count: 1, windowStart: now });
+    entry.count++;
+    if (entry.count > maxRequests) {
+      const retryAfter = Math.ceil((windowMs - (now - entry.windowStart)) / 1000);
+      res.set('Retry-After', String(retryAfter));
+      res.status(429).json({ error: errorMessage });
+      return;
+    }
+
     next();
-    return;
-  }
-
-  entry.count++;
-  if (entry.count > MAX_REQUESTS_PER_WINDOW) {
-    const retryAfter = Math.ceil((WINDOW_MS - (now - entry.windowStart)) / 1000);
-    res.set('Retry-After', String(retryAfter));
-    res.status(429).json({ error: 'För många ruttförfrågningar. Försök igen om en stund.' });
-    return;
-  }
-
-  next();
+  };
 }
+
+export const routingRateLimit = makeRateLimiter(
+  10,
+  60_000,
+  'För många ruttförfrågningar. Försök igen om en stund.'
+);
+
+export const optimizationSubmitRateLimit = makeRateLimiter(
+  5,
+  60_000,
+  'För många optimeringsförfrågningar. Försök igen om en stund.'
+);
+
+export const optimizationPollRateLimit = makeRateLimiter(
+  30,
+  60_000,
+  'För många statusförfrågningar. Försök igen om en stund.'
+);
