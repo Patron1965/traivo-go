@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View, ScrollView, Pressable, StyleSheet, Linking, Platform,
   TextInput, ActivityIndicator, Modal
@@ -19,7 +20,7 @@ import { openMapNavigation } from '../lib/navigation-links';
 import { formatPrice, formatDuration as formatEstimatedDuration } from '../lib/format';
 import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
-import type { Order, OrderStatus, TimeRestriction, SubStep, OrderNote, ImpossibleReason } from '../types';
+import type { Order, OrderStatus, TimeRestriction, SubStep, OrderNote, ImpossibleReason, FrozenPrice, BomChecklistGroup, BomChecklistComponent, DependencyStatus } from '../types';
 import { TIME_RESTRICTION_LABELS, ORDER_STATUS_SEQUENCE, IMPOSSIBLE_REASONS } from '../types';
 
 interface TimeEntry {
@@ -409,6 +410,48 @@ export function OrderDetailScreen({ route, navigation }: any) {
     queryKey: [`/api/mobile/orders/${orderId}`],
   });
 
+  const { data: orderV2 } = useQuery<Order>({
+    queryKey: [`/api/mobile/v2/orders/${orderId}`],
+    retry: false,
+    staleTime: 30000,
+  });
+
+  const frozen = orderV2?.frozen;
+  const bomChecklist = orderV2?.bomChecklist;
+  const dependencyStatus = orderV2?.dependencyStatus;
+  const canStart = orderV2 != null ? orderV2.canStart !== false : true;
+  const blockedBy = orderV2?.blockedBy || [];
+
+  const [bomChecked, setBomChecked] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    async function loadBomState() {
+      if (!bomChecklist?.length) return;
+      const allItems = bomChecklist.flatMap(g => g.items);
+      if (!allItems.length) return;
+      const keys = allItems.map(item => `@traivo_bom_${orderId}_${item.componentId}`);
+      try {
+        const pairs = await AsyncStorage.multiGet(keys);
+        const state: Record<string, boolean> = {};
+        pairs.forEach(([key, value]) => {
+          const componentId = key.replace(`@traivo_bom_${orderId}_`, '');
+          state[componentId] = value === 'true';
+        });
+        setBomChecked(state);
+      } catch {}
+    }
+    loadBomState();
+  }, [orderId, bomChecklist]);
+
+  async function handleBomToggle(componentId: string) {
+    const next = !bomChecked[componentId];
+    setBomChecked(prev => ({ ...prev, [componentId]: next }));
+    try {
+      await AsyncStorage.setItem(`@traivo_bom_${orderId}_${componentId}`, String(next));
+    } catch {}
+    triggerImpact(ImpactFeedbackStyle.Light);
+  }
+
   const { data: timeEntries } = useQuery<TimeEntry[]>({
     queryKey: [`/api/mobile/orders/${orderId}/time-entries`],
     refetchInterval: 30000,
@@ -792,6 +835,44 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </Card>
         ) : null}
 
+        {frozen?.isFrozen ? (
+          <Card style={styles.frozenBanner}>
+            <View style={styles.alertRow}>
+              <Feather name="lock" size={18} color={Colors.info} />
+              <View style={styles.alertTextContainer}>
+                <ThemedText variant="subheading" color={Colors.info}>Fryst pris</ThemedText>
+                {frozen.totalPrice != null ? (
+                  <ThemedText variant="caption" color={Colors.textSecondary}>
+                    Låst ordervärde: {frozen.totalPrice.toLocaleString('sv-SE')} kr — påverkas inte av nya artiklar
+                  </ThemedText>
+                ) : null}
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
+        {!canStart && blockedBy.length > 0 ? (
+          <Card style={styles.blockedBanner}>
+            <View style={styles.alertRow}>
+              <Feather name="clock" size={18} color={Colors.warning} />
+              <View style={styles.alertTextContainer}>
+                <ThemedText variant="subheading" color={Colors.warning}>Väntar på föregångare</ThemedText>
+                {dependencyStatus?.filter(d => d.isBlocking).map(dep => (
+                  <Pressable
+                    key={dep.orderId}
+                    onPress={() => navigation.push('OrderDetail', { orderId: dep.orderId })}
+                    testID={`link-dep-${dep.orderId}`}
+                  >
+                    <ThemedText variant="caption" color={Colors.primary} style={styles.blockedDepLink}>
+                      {dep.orderTitle || dep.orderId}
+                    </ThemedText>
+                  </Pressable>
+                )) ?? null}
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
         {order.isLocked ? (
           <Card style={styles.lockedCard}>
             <View style={styles.alertRow}>
@@ -842,27 +923,52 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </Card>
         ) : null}
 
-        {deps.length > 0 ? (
+        {(deps.length > 0 || (dependencyStatus && dependencyStatus.length > 0)) ? (
           <Card>
             <ThemedText variant="label" style={styles.sectionLabel}>Beroenden</ThemedText>
-            {deps.map(dep => (
-              <View key={dep.id} style={styles.depRow}>
-                <Feather
-                  name={dep.isBlocking ? 'lock' : 'link'}
-                  size={14}
-                  color={dep.isBlocking ? Colors.danger : Colors.info}
-                />
-                <View style={styles.depInfo}>
-                  <ThemedText variant="body">
-                    {dep.dependsOnOrderNumber}
-                  </ThemedText>
-                  <ThemedText variant="caption" color={Colors.textMuted}>
-                    Måste vara: {dep.dependsOnStatus === 'completed' ? 'Slutförd' : dep.dependsOnStatus}
-                    {dep.isBlocking ? ' (blockerande)' : ''}
-                  </ThemedText>
+            {dependencyStatus && dependencyStatus.length > 0 ? (
+              dependencyStatus.map(dep => (
+                <Pressable
+                  key={dep.orderId}
+                  style={styles.depRow}
+                  onPress={() => navigation.push('OrderDetail', { orderId: dep.orderId })}
+                  testID={`dep-link-${dep.orderId}`}
+                >
+                  <Feather
+                    name={dep.isCompleted ? 'check-circle' : dep.isBlocking ? 'lock' : 'link'}
+                    size={14}
+                    color={dep.isCompleted ? Colors.success : dep.isBlocking ? Colors.danger : Colors.info}
+                  />
+                  <View style={styles.depInfo}>
+                    <ThemedText variant="body">{dep.orderTitle || dep.orderId}</ThemedText>
+                    <ThemedText variant="caption" color={Colors.textMuted}>
+                      {dep.isCompleted ? 'Slutförd' : dep.isBlocking ? 'Blockerande — ej klar' : 'Ej klar'}
+                      {dep.type === 'must_complete_first' ? ' · måste slutföras först' : ''}
+                    </ThemedText>
+                  </View>
+                  {!dep.isCompleted ? (
+                    <Feather name="chevron-right" size={14} color={Colors.textMuted} />
+                  ) : null}
+                </Pressable>
+              ))
+            ) : (
+              deps.map(dep => (
+                <View key={dep.id} style={styles.depRow}>
+                  <Feather
+                    name={dep.isBlocking ? 'lock' : 'link'}
+                    size={14}
+                    color={dep.isBlocking ? Colors.danger : Colors.info}
+                  />
+                  <View style={styles.depInfo}>
+                    <ThemedText variant="body">{dep.dependsOnOrderNumber}</ThemedText>
+                    <ThemedText variant="caption" color={Colors.textMuted}>
+                      Måste vara: {dep.dependsOnStatus === 'completed' ? 'Slutförd' : dep.dependsOnStatus}
+                      {dep.isBlocking ? ' (blockerande)' : ''}
+                    </ThemedText>
+                  </View>
                 </View>
-              </View>
-            ))}
+              ))
+            )}
           </Card>
         ) : null}
 
@@ -953,6 +1059,50 @@ export function OrderDetailScreen({ route, navigation }: any) {
           completedSteps={completedSteps}
           onToggle={handleToggleSubStep}
         />
+
+        {bomChecklist && bomChecklist.length > 0 ? (
+          <Card>
+            <ThemedText variant="label" style={styles.sectionLabel}>Komponentlista</ThemedText>
+            {bomChecklist.map(group => (
+              <View key={group.parentLineId} style={styles.bomGroup}>
+                <View style={styles.bomGroupHeader}>
+                  <Feather name="package" size={14} color={Colors.primary} />
+                  <ThemedText variant="caption" color={Colors.textSecondary} style={{ flex: 1 }}>
+                    {group.parentArticleName} × {group.parentQuantity}
+                  </ThemedText>
+                </View>
+                {group.items.map(item => {
+                  const checked = !!bomChecked[item.componentId];
+                  return (
+                    <Pressable
+                      key={item.componentId}
+                      style={styles.bomItem}
+                      onPress={() => handleBomToggle(item.componentId)}
+                      testID={`bom-item-${item.componentId}`}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked }}
+                    >
+                      <View style={[styles.bomCheckbox, checked ? styles.bomCheckboxChecked : null]}>
+                        {checked ? <Feather name="check" size={12} color={Colors.textInverse} /> : null}
+                      </View>
+                      <View style={styles.bomItemContent}>
+                        <ThemedText variant="body" style={checked ? styles.bomItemCheckedText : undefined}>
+                          {item.articleName}
+                        </ThemedText>
+                        <ThemedText variant="caption" color={Colors.textMuted}>
+                          {item.articleNumber} · {item.totalRequired} {item.unit}
+                        </ThemedText>
+                        {item.notes ? (
+                          <ThemedText variant="caption" color={Colors.info}>{item.notes}</ThemedText>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
+          </Card>
+        ) : null}
 
         {order.articles.length > 0 ? (
           <Card>
@@ -1176,26 +1326,42 @@ export function OrderDetailScreen({ route, navigation }: any) {
               Omöjlig
             </ThemedText>
           </Pressable>
-          {nextStatus ? (
-            <Pressable
-              style={styles.advanceButton}
-              onPress={handleAdvanceStatus}
-              disabled={statusMutation.isPending}
-              testID="button-advance-status"
-            >
-              <Feather name={getNextStatusIcon(order.status) as any} size={24} color={Colors.textInverse} />
-              <View style={styles.advanceLabelContainer}>
-                <ThemedText variant="subheading" color={Colors.textInverse} style={styles.advanceLabel}>
-                  {getNextStatusLabel(order.status)}
-                </ThemedText>
-                {getNextStatusSubLabel(order.status) ? (
-                  <ThemedText variant="caption" color="rgba(255,255,255,0.75)" style={styles.advanceSubLabel}>
-                    {getNextStatusSubLabel(order.status)}
+          {nextStatus ? (() => {
+            const isBlocked = !canStart && nextStatus === 'in_progress';
+            return (
+              <Pressable
+                style={[styles.advanceButton, isBlocked ? styles.advanceButtonBlocked : null]}
+                onPress={handleAdvanceStatus}
+                disabled={statusMutation.isPending || isBlocked}
+                testID="button-advance-status"
+                accessibilityState={{ disabled: isBlocked }}
+              >
+                <Feather
+                  name={isBlocked ? 'clock' : getNextStatusIcon(order.status) as any}
+                  size={24}
+                  color={isBlocked ? 'rgba(255,255,255,0.5)' : Colors.textInverse}
+                />
+                <View style={styles.advanceLabelContainer}>
+                  <ThemedText
+                    variant="subheading"
+                    color={isBlocked ? 'rgba(255,255,255,0.5)' : Colors.textInverse}
+                    style={styles.advanceLabel}
+                  >
+                    {isBlocked ? 'Väntar på föregångare' : getNextStatusLabel(order.status)}
                   </ThemedText>
-                ) : null}
-              </View>
-            </Pressable>
-          ) : null}
+                  {isBlocked ? (
+                    <ThemedText variant="caption" color="rgba(255,255,255,0.4)" style={styles.advanceSubLabel}>
+                      Föregångaren måste slutföras först
+                    </ThemedText>
+                  ) : getNextStatusSubLabel(order.status) ? (
+                    <ThemedText variant="caption" color="rgba(255,255,255,0.75)" style={styles.advanceSubLabel}>
+                      {getNextStatusSubLabel(order.status)}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })() : null}
         </View>
       ) : null}
 
@@ -2021,5 +2187,66 @@ const createOrderDetailStyles = () => StyleSheet.create({
     marginTop: Spacing.xs,
     borderTopWidth: 1,
     borderTopColor: Colors.border,
+  },
+  frozenBanner: {
+    backgroundColor: 'rgba(74, 155, 155, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.info,
+  },
+  blockedBanner: {
+    backgroundColor: 'rgba(255, 165, 0, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.warning,
+  },
+  blockedDepLink: {
+    textDecorationLine: 'underline',
+    marginTop: 2,
+  },
+  bomGroup: {
+    marginBottom: Spacing.md,
+  },
+  bomGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    marginBottom: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  bomItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  bomCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: Colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 1,
+    flexShrink: 0,
+  },
+  bomCheckboxChecked: {
+    backgroundColor: Colors.success,
+    borderColor: Colors.success,
+  },
+  bomItemContent: {
+    flex: 1,
+    gap: 2,
+  },
+  bomItemCheckedText: {
+    textDecorationLine: 'line-through',
+    opacity: 0.5,
+  },
+  advanceButtonBlocked: {
+    backgroundColor: Colors.textMuted,
+    opacity: 0.8,
   },
 });

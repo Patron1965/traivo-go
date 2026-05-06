@@ -171,6 +171,44 @@ export interface OrderCustomer {
   customerNumber?: string;
 }
 
+export interface FrozenPrice {
+  isFrozen: boolean;
+  quantity?: number;
+  unitPrice?: number;
+  unitCost?: number;
+  unitTime?: number;
+  frozenAt?: string;
+  totalPrice?: number;
+}
+
+export interface BomChecklistComponent {
+  componentId: string;
+  articleId: string;
+  articleNumber: string;
+  articleName: string;
+  quantityPerParent: number;
+  totalRequired: number;
+  unit: string;
+  notes?: string | null;
+}
+
+export interface BomChecklistGroup {
+  parentLineId: string;
+  parentArticleId: string;
+  parentArticleName: string;
+  parentQuantity: number;
+  items: BomChecklistComponent[];
+}
+
+export interface DependencyStatus {
+  orderId: string;
+  orderTitle: string;
+  status: string;
+  type: string;
+  isCompleted: boolean;
+  isBlocking: boolean;
+}
+
 export interface Order {
   id: number | string;
   orderNumber: string;
@@ -243,6 +281,12 @@ export interface Order {
   teamName?: string;
   assigneeName?: string;
   executionStatus?: ExecutionStatus;
+  frozen?: FrozenPrice;
+  bomChecklist?: BomChecklistGroup[];
+  dependencyStatus?: DependencyStatus[];
+  canStart?: boolean;
+  blockedBy?: string[];
+  apiVersion?: string;
 }
 
 export type ExecutionStatus =

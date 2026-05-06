@@ -816,4 +816,64 @@ router.post('/orders/:id/customer-signoff', async (req, res) => {
   }
 });
 
+function getMockV2Extras(order: any) {
+  const orderId = order.id;
+
+  const frozen = orderId === 3
+    ? { isFrozen: true, quantity: 1, unitPrice: 8500.0, unitCost: 4200.0, unitTime: 30, frozenAt: '2026-05-06T14:32:11.000Z', totalPrice: 8500.0 }
+    : { isFrozen: false };
+
+  const bomChecklist = orderId === 3
+    ? [
+        {
+          parentLineId: 'line-art-005',
+          parentArticleId: 'art-005',
+          parentArticleName: 'Byggavfall container 8m³',
+          parentQuantity: 1,
+          items: [
+            { componentId: 'comp-bolt-m16', articleId: 'art-bolt-m16', articleNumber: 'BOLT-M16', articleName: 'Bult M16x80', quantityPerParent: 4, totalRequired: 4, unit: 'st', notes: null },
+            { componentId: 'comp-seal-64', articleId: 'art-seal-64', articleNumber: 'SEAL-64', articleName: 'Tätning Ø64mm', quantityPerParent: 2, totalRequired: 2, unit: 'st', notes: 'Kontrollera skick' },
+            { componentId: 'comp-lock-bar', articleId: 'art-lock-bar', articleNumber: 'LOCK-BAR', articleName: 'Låsarm container', quantityPerParent: 1, totalRequired: 1, unit: 'st', notes: null },
+          ],
+        },
+      ]
+    : [];
+
+  if (orderId === 2) {
+    const order1 = MOCK_ORDERS.find((o: any) => o.id === 1);
+    const isOrder1Completed = order1
+      ? ['completed', 'utford', 'avslutad', 'fakturerad'].includes(order1.status)
+      : false;
+    const dep = order.dependencies?.[0];
+    const dependencyStatus = dep
+      ? [{ orderId: String(dep.dependsOnOrderId), orderTitle: 'Tömning kärl – BRF Sjöutsikten', status: order1?.status || 'planerad_resurs', type: 'must_complete_first', isCompleted: isOrder1Completed, isBlocking: !isOrder1Completed }]
+      : [];
+    return { frozen, bomChecklist, dependencyStatus, canStart: isOrder1Completed, blockedBy: isOrder1Completed ? [] : [String(dep?.dependsOnOrderId || 1)] };
+  }
+
+  return { frozen, bomChecklist, dependencyStatus: [], canStart: true, blockedBy: [] };
+}
+
+router.get('/v2/orders/:id', async (req, res) => {
+  if (IS_MOCK_MODE) {
+    const order = findMockOrder(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order hittades inte' });
+    const enriched = enrichOrderForMobile(order);
+    return res.json({ ...enriched, apiVersion: 'v2', ...getMockV2Extras(order) });
+  }
+  try {
+    const { status, data } = await plannixFetch(`/api/mobile/v2/orders/${req.params.id}`, {
+      method: 'GET',
+      headers: getAuthHeader(req),
+    });
+    if (status === 200 && data) {
+      res.json(data);
+    } else {
+      res.status(status).json(data);
+    }
+  } catch (error: any) {
+    res.status(503).json({ error: 'Kunde inte hämta order (v2). Försök igen.' });
+  }
+});
+
 export { router as ordersRouter };

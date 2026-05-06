@@ -77,6 +77,7 @@ Traivo Go är en React Native/Expo-mobilapp för fältpersonal (förare/tekniker
 - **App-config:** `GET /api/v1/mobile/app-config` → feature flags, version check, tenant info
 - **Version-check:** `GET /api/v1/mobile/version-check?version=x.y.z`
 - **Client auto-migration:** `toV1Path()` i `query-client.ts` migrerar alla `/api/mobile/` → `/api/v1/mobile/` automatiskt
+- **v2 orderdetalj:** `GET /api/v1/mobile/v2/orders/:id` — ger v1-fält + `frozen` (prislås), `bomChecklist` (BOM), `dependencyStatus` (blockerande beroenden), `canStart`, `blockedBy`
 
 ### API-endpoints (server/routes/mobile/)
 | Modul | Fil | Endpoints |
