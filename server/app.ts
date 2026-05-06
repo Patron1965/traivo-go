@@ -313,19 +313,11 @@ function buildManifest(platform: 'ios' | 'android', req: express.Request) {
           ...expo.splash,
           imageUrl: `${hostUrl}/assets/${expo.splash?.image?.replace('./', '') || 'splash-icon.png'}`,
         },
-        _internal: {
-          isDebug: false,
-          projectRoot: '/home/runner/workspace',
-          dynamicConfigPath: null,
-          staticConfigPath: '/home/runner/workspace/app.json',
-          packageJsonPath: '/home/runner/workspace/package.json',
-        },
       },
       expoGo: {
         debuggerHost: hostUri,
         developer: {
           tool: 'expo-cli',
-          projectRoot: '/home/runner/workspace',
         },
         packagerOpts: {
           dev: false,
