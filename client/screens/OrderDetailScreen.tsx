@@ -407,20 +407,25 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const [reassignWarning, setReassignWarning] = useState(false);
 
   const { data: order, isLoading } = useQuery<Order>({
-    queryKey: [`/api/mobile/orders/${orderId}`],
-  });
-
-  const { data: orderV2 } = useQuery<Order>({
     queryKey: [`/api/mobile/v2/orders/${orderId}`],
-    retry: false,
+    queryFn: async () => {
+      try {
+        return await apiRequest('GET', `/api/mobile/v2/orders/${orderId}`);
+      } catch (e: any) {
+        if (e.status === 404 || e.status === 501 || e.status === 500) {
+          return await apiRequest('GET', `/api/mobile/orders/${orderId}`);
+        }
+        throw e;
+      }
+    },
     staleTime: 30000,
   });
 
-  const frozen = orderV2?.frozen;
-  const bomChecklist = orderV2?.bomChecklist;
-  const dependencyStatus = orderV2?.dependencyStatus;
-  const canStart = orderV2 != null ? orderV2.canStart !== false : true;
-  const blockedBy = orderV2?.blockedBy || [];
+  const frozen = order?.frozen;
+  const bomChecklist = order?.bomChecklist;
+  const dependencyStatus = order?.dependencyStatus;
+  const canStart = order?.canStart !== false;
+  const blockedBy = order?.blockedBy || [];
 
   const [bomChecked, setBomChecked] = useState<Record<string, boolean>>({});
 
@@ -449,6 +454,11 @@ export function OrderDetailScreen({ route, navigation }: any) {
     try {
       await AsyncStorage.setItem(`@traivo_bom_${orderId}_${componentId}`, String(next));
     } catch {}
+    apiRequest('POST', `/api/mobile/orders/${orderId}/checklist`, {
+      componentId,
+      checked: next,
+      checkedAt: new Date().toISOString(),
+    }).catch(() => {});
     triggerImpact(ImpactFeedbackStyle.Light);
   }
 
@@ -500,7 +510,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
     mutationFn: (params: { status: OrderStatus; impossibleReason?: string }) =>
       apiRequest('PATCH', `/api/mobile/orders/${orderId}/status`, params),
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${orderId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/mobile/v2/orders/${orderId}`] });
       queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
       queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
       queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${orderId}/time-entries`] });
@@ -520,7 +530,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
     mutationFn: ({ stepId, completed }: { stepId: number; completed: boolean }) =>
       apiRequest('PATCH', `/api/mobile/orders/${orderId}/substeps/${stepId}`, { completed }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${orderId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/mobile/v2/orders/${orderId}`] });
       triggerImpact(ImpactFeedbackStyle.Light);
     },
   });
@@ -529,7 +539,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
     mutationFn: (text: string) =>
       apiRequest('POST', `/api/mobile/orders/${orderId}/notes`, { text }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/mobile/orders/${orderId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/mobile/v2/orders/${orderId}`] });
       setNoteText('');
       triggerNotification(NotificationFeedbackType.Success);
     },

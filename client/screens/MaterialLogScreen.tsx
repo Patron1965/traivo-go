@@ -66,6 +66,19 @@ export function MaterialLogScreen({ route, navigation }: any) {
     enabled: debouncedSearch.length > 0,
   });
 
+  const { data: orderV2 } = useQuery<any>({
+    queryKey: [`/api/mobile/v2/orders/${orderId}`],
+    queryFn: async () => {
+      try {
+        return await apiRequest('GET', `/api/mobile/v2/orders/${orderId}`);
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 60000,
+  });
+  const isFrozen = orderV2?.frozen?.isFrozen === true;
+
   const { data: existingMaterials, refetch: refetchMaterials } = useQuery<OrderMaterial[]>({
     queryKey: ['/api/mobile/orders', orderId, 'materials'],
     queryFn: async () => {
@@ -123,6 +136,15 @@ export function MaterialLogScreen({ route, navigation }: any) {
       <ThemedText variant="heading" style={styles.title}>
         Materiallogg
       </ThemedText>
+
+      {isFrozen ? (
+        <View style={styles.frozenBanner} testID="banner-frozen-wo">
+          <Feather name="lock" size={15} color={Colors.warning} />
+          <ThemedText variant="caption" color={Colors.warning} style={{ flex: 1 }}>
+            Fryst WO — material registreras men påverkar inte fakturasumman
+          </ThemedText>
+        </View>
+      ) : null}
 
       {existingMaterials && existingMaterials.length > 0 ? (
         <>
@@ -329,6 +351,16 @@ const createMaterialLogStyles = () => StyleSheet.create({
   },
   title: {
     marginBottom: Spacing.xl,
+  },
+  frozenBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: 'rgba(255, 165, 0, 0.12)',
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.lg,
   },
   sectionLabel: {
     marginBottom: Spacing.md,

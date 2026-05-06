@@ -122,6 +122,34 @@ router.get('/orders/:id/checklist', async (req, res) => {
   }
 });
 
+router.post('/orders/:id/checklist', async (req, res) => {
+  const { componentId, checked, checkedAt } = req.body;
+  if (!componentId) {
+    return res.status(400).json({ error: 'componentId krävs' });
+  }
+
+  if (IS_MOCK_MODE) {
+    return res.json({
+      success: true,
+      orderId: req.params.id,
+      componentId,
+      checked: !!checked,
+      checkedAt: checkedAt || new Date().toISOString(),
+    });
+  }
+
+  try {
+    const { status, data } = await plannixFetch(`/api/mobile/orders/${req.params.id}/checklist`, {
+      method: 'POST',
+      headers: getAuthHeader(req),
+      body: JSON.stringify(req.body),
+    });
+    res.status(status).json(data);
+  } catch {
+    res.status(503).json({ error: 'Kunde inte spara checklista. Försök igen.' });
+  }
+});
+
 router.post('/quick-action', async (req, res) => {
   const { orderId, actionType } = req.body;
   const validActions = ['needs_part', 'customer_absent', 'takes_longer'];
