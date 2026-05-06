@@ -5,6 +5,7 @@ import {
   MOCK_CHECKLIST_TEMPLATES, MOCK_MATERIAL_LOGS, MOCK_MAX_LOGS,
   findMockOrder, enrichOrderForMobile, getOrderMaterials,
 } from './mockData';
+import { routingRateLimit } from '../../middleware/routingRateLimit';
 import {
   IS_MOCK_MODE, plannixFetch, getAuthHeader, haversineDistance,
   transformPlannixOrder, handleTimeEntries,
@@ -199,7 +200,7 @@ router.post('/quick-action', async (req, res) => {
   }
 });
 
-router.post('/travel-times', async (req, res) => {
+router.post('/travel-times', routingRateLimit, async (req, res) => {
   const { latitude, longitude, destinations } = req.body;
   if (!latitude || !longitude || !Array.isArray(destinations) || destinations.length === 0) {
     return res.status(400).json({ error: 'latitude, longitude och destinations[] krävs' });
@@ -210,15 +211,18 @@ router.post('/travel-times', async (req, res) => {
 
   const validDests = destinations
     .filter((d: any) => d.id && typeof d.lat === 'number' && typeof d.lng === 'number')
-    .slice(0, 20);
+    .slice(0, 10);
 
   const GEOAPIFY_KEY = process.env.GEOAPIFY_API_KEY;
   if (GEOAPIFY_KEY && validDests.length > 0) {
     try {
       const results = await Promise.all(validDests.map(async (dest: any) => {
+        const ctrl = new AbortController();
+        const timeout = setTimeout(() => ctrl.abort(), 10000);
         try {
           const routeUrl = `https://api.geoapify.com/v1/routing?waypoints=${latitude},${longitude}|${dest.lat},${dest.lng}&mode=drive&traffic=approximated&apiKey=${GEOAPIFY_KEY}`;
-          const resp = await fetch(routeUrl);
+          const resp = await fetch(routeUrl, { signal: ctrl.signal });
+          clearTimeout(timeout);
           if (resp.ok) {
             const data = await resp.json();
             const leg = data.features?.[0]?.properties;
@@ -230,7 +234,9 @@ router.post('/travel-times', async (req, res) => {
               };
             }
           }
-        } catch {}
+        } catch {
+          clearTimeout(timeout);
+        }
         const R = 6371;
         const dLat = (dest.lat - latitude) * Math.PI / 180;
         const dLng = (dest.lng - longitude) * Math.PI / 180;

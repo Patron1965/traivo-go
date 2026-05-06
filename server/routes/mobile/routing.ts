@@ -4,6 +4,7 @@ import {
   IS_MOCK_MODE, plannixFetch, getAuthHeader,
   haversineDistance, parseCoordPoints, simplifyCoordinates, buildFallbackResponse,
 } from './proxyHelper';
+import { routingRateLimit } from '../../middleware/routingRateLimit';
 
 interface CoordPoint {
   lat: number;
@@ -37,7 +38,7 @@ interface DistancePair {
 
 const router = Router();
 
-router.get('/route', async (req: Request, res: Response) => {
+router.get('/route', routingRateLimit, async (req: Request, res: Response) => {
   const rawCoords = req.query.coords;
   const coords = typeof rawCoords === 'string' ? decodeURIComponent(rawCoords).trim() : '';
   console.log('[route] raw coords type:', typeof rawCoords, 'value:', JSON.stringify(rawCoords), 'decoded length:', coords.length, 'hasApiKey:', !!process.env.GEOAPIFY_API_KEY);
@@ -133,7 +134,7 @@ router.get('/route', async (req: Request, res: Response) => {
   }
 });
 
-router.get('/route-optimized', async (req: Request, res: Response) => {
+router.get('/route-optimized', routingRateLimit, async (req: Request, res: Response) => {
   const coords = req.query.coords as string;
   if (!coords) {
     return res.status(400).json({ error: 'coords parameter required (lon1,lat1;lon2,lat2;...)' });
