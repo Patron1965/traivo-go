@@ -4,7 +4,7 @@
 
 Plannix GO is a React Native / Expo mobile application for field workers (drivers and technicians) in waste-management and logistics operations. The app talks to an Express server that serves as both a mobile API and a proxy to upstream Plannix services, while also handling local websocket fan-out, local PostgreSQL-backed features, route calculations, push-token storage, AI-assisted chat/transcription/image analysis, and mobile bundle delivery.
 
-Production users are field workers using mobile bearer tokens to access order data, team information, notifications, GPS features, customer sign-off flows, deviation reporting, and AI tools. In production, the browser/mobile client is untrusted and every identifier or payload it sends must be treated as attacker-controlled.
+Production users are field workers using mobile bearer tokens to access order data, team information, notifications, GPS features, customer sign-off flows, deviation reporting, and AI tools. The deployment also exposes a browser-based planner map that consumes live operational data and uses a planner API credential for access. In production, the browser/mobile client is untrusted and every identifier or payload it sends must be treated as attacker-controlled.
 
 ## Assets
 
@@ -24,13 +24,14 @@ Production users are field workers using mobile bearer tokens to access order da
 - **Express API to local PostgreSQL** — local tables are directly writable/readable by the Node server. Any missing auth on these routes becomes direct data tampering or disclosure.
 - **Express API to third-party APIs** — AI and routing endpoints spend server-held API keys. Public reachability without auth/rate controls can turn the server into an abuse proxy.
 - **Websocket boundary** — realtime events cross from server to clients via Socket.IO rooms keyed by resource, tenant, and team identifiers. Room membership must be bound to authenticated identity, not client-asserted IDs.
+- **Planner browser boundary** — the `/planner/map` surface is a browser-executed planner interface that renders live data from local APIs. Any mobile-controlled value that reaches this page must be treated as untrusted DOM input, especially because the planner flow currently exposes a script-readable credential to page JavaScript.
 - **Public vs authenticated surfaces** — health/version/app bundle endpoints may be public, but user-specific mobile data, telemetry, notifications, and actions must require authenticated sessions and per-user scoping.
 - **Internal/dev vs production boundary** — mock mode and `__DEV__` helpers are not production findings unless they are reachable in production. Dist artifacts, Expo dev helpers, and test-only hooks are lower priority unless they influence live server behavior.
 
 ## Scan Anchors
 
 - **Production entry points:** `server/app.ts`, `server/routes/mobile/**`, `server/routes/ai.ts`, `server/routes/planner.ts`, websocket handlers in `server/app.ts`.
-- **Highest-risk code areas:** local DB-backed routes in `server/routes/mobile/misc.ts`, `server/routes/mobile/routing.ts`, notification/websocket token issuance in `server/routes/mobile/notifications.ts`, realtime join logic in `server/app.ts`, AI proxy routes in `server/routes/ai.ts`, planner telemetry routes in `server/routes/planner.ts`, and client auth storage in `client/context/AuthContext.tsx`.
+- **Highest-risk code areas:** local DB-backed routes in `server/routes/mobile/misc.ts`, `server/routes/mobile/routing.ts`, notification/websocket token issuance in `server/routes/mobile/notifications.ts`, realtime join logic in `server/app.ts`, AI proxy routes in `server/routes/ai.ts`, planner telemetry routes in `server/routes/planner.ts`, the planner browser template in `server/templates/planner-map.html`, and client auth storage in `client/context/AuthContext.tsx`.
 - **Public surfaces:** `/api/version`, health/status, bundle/manifest/assets, and any route lacking explicit auth checks.
 - **Authenticated surfaces:** most `/api/v1/mobile/**` proxy routes are intended to be authenticated, but local handlers must be verified individually.
 - **Dev-only areas to usually ignore:** `dist*`, `.expo`, tests, attached assets, and `__DEV__` web-only branding hooks unless production reachability is shown.
