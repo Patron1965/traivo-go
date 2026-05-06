@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   TextInput,
@@ -35,6 +35,33 @@ export function LoginScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
+  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
+  const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function startRateLimitCooldown(seconds = 60) {
+    setRateLimited(true);
+    setRateLimitSecondsLeft(seconds);
+    if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
+    rateLimitTimerRef.current = setInterval(() => {
+      setRateLimitSecondsLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(rateLimitTimerRef.current!);
+          rateLimitTimerRef.current = null;
+          setRateLimited(false);
+          setError('');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
+    };
+  }, []);
 
   async function handleLogin() {
     if (mode === 'pin') {
@@ -68,7 +95,12 @@ export function LoginScreen() {
         await login(username.trim(), password.trim());
       }
     } catch (e: any) {
-      setError('Inloggningen misslyckades. Försök igen.');
+      if (e?.status === 429) {
+        setError(e.message || 'För många inloggningsförsök. Försök igen om 15 minuter.');
+        startRateLimitCooldown(60);
+      } else {
+        setError(e?.message && !e.message.includes('fetch') ? e.message : 'Inloggningen misslyckades. Kontrollera uppgifterna och försök igen.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -247,22 +279,38 @@ export function LoginScreen() {
           )}
 
           {error ? (
-            <View style={styles.errorContainer}>
-              <Feather name="alert-circle" size={16} color={Colors.danger} />
-              <ThemedText variant="caption" color={Colors.danger}>
+            <View style={[styles.errorContainer, rateLimited ? styles.rateLimitContainer : null]}>
+              <Feather
+                name={rateLimited ? 'lock' : 'alert-circle'}
+                size={16}
+                color={rateLimited ? Colors.warning : Colors.danger}
+              />
+              <ThemedText variant="caption" color={rateLimited ? Colors.warning : Colors.danger} style={{ flex: 1 }}>
                 {error}
+                {rateLimited && rateLimitSecondsLeft > 0 ? ` (${rateLimitSecondsLeft}s)` : ''}
               </ThemedText>
             </View>
           ) : null}
 
           <Pressable
-            style={[styles.loginButton, { backgroundColor: themeColors.secondary }, isLoading ? styles.loginButtonDisabled : null]}
+            style={[
+              styles.loginButton,
+              { backgroundColor: rateLimited ? Colors.textMuted : themeColors.secondary },
+              (isLoading || rateLimited) ? styles.loginButtonDisabled : null,
+            ]}
             onPress={handleLogin}
-            disabled={isLoading}
+            disabled={isLoading || rateLimited}
             testID="button-login"
           >
             {isLoading ? (
               <ActivityIndicator color={Colors.textInverse} />
+            ) : rateLimited ? (
+              <>
+                <Feather name="clock" size={20} color="rgba(255,255,255,0.6)" />
+                <ThemedText variant="subheading" color="rgba(255,255,255,0.6)" style={{ fontSize: FontSize.lg }}>
+                  Vänta {rateLimitSecondsLeft}s
+                </ThemedText>
+              </>
             ) : (
               <>
                 <ThemedText
@@ -374,6 +422,12 @@ const createLoginStyles = () => StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingHorizontal: Spacing.sm,
+  },
+  rateLimitContainer: {
+    backgroundColor: 'rgba(255, 165, 0, 0.12)',
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
   },
   loginButton: {
     flexDirection: 'row',
