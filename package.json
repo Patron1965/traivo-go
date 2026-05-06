@@ -111,7 +111,7 @@
     "html5-qrcode": "^2.3.8",
     "idb": "^8.0.3",
     "input-otp": "^1.4.2",
-    "jimp": "^0.22.12",
+    "jimp": "^1.6.1",
     "jspdf": "^4.2.0",
     "jspdf-autotable": "^5.0.2",
     "leaflet": "^1.9.4",
@@ -133,7 +133,7 @@
     "passport": "^0.7.0",
     "passport-local": "^1.0.0",
     "pg": "^8.16.3",
-    "pm2": "^6.0.14",
+    "pm2": "^7.0.1",
     "pngjs": "^7.0.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
@@ -195,7 +195,7 @@
     "tailwindcss": "^3.4.17",
     "tsx": "^4.20.5",
     "typescript": "5.6.3",
-    "vite": "^5.4.20"
+    "vite": "^6.4.2"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"
@@ -205,6 +205,8 @@
     "@tootallnate/once": "^3.0.1",
     "brace-expansion": "^2.0.3",
     "minimatch": "^9.0.7",
+    "esbuild": "^0.25.0",
+    "ip-address": "^10.2.0",
     "vite": {
       "esbuild": "^0.25.0"
     },
