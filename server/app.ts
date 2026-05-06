@@ -157,15 +157,17 @@ function plannerAuthMiddleware(req: express.Request, res: express.Response, next
     return res.status(503).json({ error: 'Planner-åtkomst är inte konfigurerad' });
   }
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.set('WWW-Authenticate', 'Bearer realm="Planner API"');
-    return res.status(401).json({ error: 'Autentisering krävs' });
-  }
-  const token = authHeader.slice(7);
-  if (token !== plannerKey) {
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7);
+    if (token === plannerKey) return next();
     return res.status(403).json({ error: 'Ogiltiga uppgifter' });
   }
-  next();
+  const cookieHeader = req.headers.cookie || '';
+  const tokenCookie = cookieHeader.split(';').map(c => c.trim()).find(c => c.startsWith('planner_token='));
+  const cookieToken = tokenCookie ? tokenCookie.slice('planner_token='.length) : '';
+  if (cookieToken === plannerKey) return next();
+  res.set('WWW-Authenticate', 'Bearer realm="Planner API"');
+  return res.status(401).json({ error: 'Autentisering krävs' });
 }
 
 app.use('/api/v1/mobile/ai', requireAuth, aiRateLimit, aiRoutes);
@@ -461,7 +463,7 @@ app.post('/planner/login', express.urlencoded({ extended: false }), (req, res) =
   if (submittedToken !== plannerKey) {
     return res.redirect('/planner/map?error=1');
   }
-  res.setHeader('Set-Cookie', `planner_token=${plannerKey}; SameSite=Strict; Path=/planner`);
+  res.setHeader('Set-Cookie', `planner_token=${plannerKey}; HttpOnly; SameSite=Strict; Path=/`);
   res.redirect('/planner/map');
 });
 

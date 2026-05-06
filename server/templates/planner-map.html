@@ -594,6 +594,16 @@
       return Math.floor(diffH / 24) + ' dagar sedan';
     }
 
+    function escapeHtml(str) {
+      if (str == null) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#x27;');
+    }
+
     function createDriverIcon(name, color, status) {
       var opacity = status === 'active' ? 1 : 0.6;
       var borderColor = status === 'active' ? '#2ECC71' : (status === 'idle' ? '#F39C12' : '#95A5A6');
@@ -642,24 +652,24 @@
 
     function createJobPopupContent(order) {
       var color = statusColors[order.status] || '#95A5A6';
-      var label = statusLabels[order.status] || order.status;
+      var label = escapeHtml(statusLabels[order.status] || order.status);
       var codesHtml = '';
       if (order.executionCodes && order.executionCodes.length > 0) {
         codesHtml = '<div class="job-popup-codes">';
         order.executionCodes.forEach(function(c) {
-          codesHtml += '<span class="job-popup-code">' + c.code + '</span>';
+          codesHtml += '<span class="job-popup-code">' + escapeHtml(c.code) + '</span>';
         });
         codesHtml += '</div>';
       }
       var priorityHtml = '';
       if (order.priority && order.priority !== 'normal') {
-        var pClass = 'priority-' + order.priority;
+        var pClass = 'priority-' + escapeHtml(order.priority);
         var pLabel = order.priority === 'urgent' ? 'Akut' : 'Hog';
         priorityHtml = '<span class="job-popup-priority ' + pClass + '">' + pLabel + '</span>';
       }
       var timeText = '';
       if (order.scheduledTimeStart && order.scheduledTimeEnd) {
-        timeText = order.scheduledTimeStart + ' - ' + order.scheduledTimeEnd;
+        timeText = escapeHtml(order.scheduledTimeStart) + ' - ' + escapeHtml(order.scheduledTimeEnd);
       }
       return '<div class="job-popup-card">' +
         '<div class="job-popup-header">' +
@@ -667,8 +677,8 @@
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>' +
           '</div>' +
           '<div>' +
-            '<div class="job-popup-title">' + order.orderNumber + '</div>' +
-            '<div class="job-popup-customer">' + order.customerName + '</div>' +
+            '<div class="job-popup-title">' + escapeHtml(order.orderNumber) + '</div>' +
+            '<div class="job-popup-customer">' + escapeHtml(order.customerName) + '</div>' +
             '<div style="margin-top:4px;display:flex;align-items:center;gap:6px;">' +
               '<span class="job-popup-status" style="background:' + color + '18;color:' + color + '">' + label + '</span>' +
               priorityHtml +
@@ -678,13 +688,13 @@
         '<div class="job-popup-details">' +
           '<div class="job-popup-row">' +
             '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' +
-            order.address + (order.city ? ', ' + order.city : '') +
+            escapeHtml(order.address) + (order.city ? ', ' + escapeHtml(order.city) : '') +
           '</div>' +
           (timeText ? '<div class="job-popup-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>' + timeText + '</div>' : '') +
-          (order.scheduledDate ? '<div class="job-popup-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' + order.scheduledDate + '</div>' : '') +
-          (order.description ? '<div class="job-popup-row" style="color:#7F8C8D;font-size:12px;">' + order.description + '</div>' : '') +
+          (order.scheduledDate ? '<div class="job-popup-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' + escapeHtml(order.scheduledDate) + '</div>' : '') +
+          (order.description ? '<div class="job-popup-row" style="color:#7F8C8D;font-size:12px;">' + escapeHtml(order.description) + '</div>' : '') +
           codesHtml +
-          (order.estimatedDuration ? '<div class="job-popup-row" style="font-size:12px;color:#95A5A6;">Beraknad tid: ' + order.estimatedDuration + ' min</div>' : '') +
+          (order.estimatedDuration ? '<div class="job-popup-row" style="font-size:12px;color:#95A5A6;">Beraknad tid: ' + escapeHtml(String(order.estimatedDuration)) + ' min</div>' : '') +
         '</div>' +
       '</div>';
     }
@@ -692,21 +702,21 @@
     function createPopupContent(driver, color) {
       var speedText = driver.speed > 0 ? Math.round(driver.speed) + ' km/h' : 'Stillastaende';
       var orderHtml = driver.currentOrderNumber
-        ? '<div class="popup-order"><div class="popup-order-label">Aktivt uppdrag</div><div class="popup-order-number">' + driver.currentOrderNumber + '</div></div>'
+        ? '<div class="popup-order"><div class="popup-order-label">Aktivt uppdrag</div><div class="popup-order-number">' + escapeHtml(driver.currentOrderNumber) + '</div></div>'
         : '<div class="popup-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg> Inget aktivt uppdrag</div>';
       
       return '<div class="popup-card">' +
         '<div class="popup-header">' +
-          '<div class="popup-avatar" style="background:' + color + '">' + getInitials(driver.driverName) + '</div>' +
-          '<div><div class="popup-name">' + driver.driverName + '</div>' +
-          '<div class="popup-vehicle">' + (driver.vehicleRegNo || '') + '</div></div>' +
+          '<div class="popup-avatar" style="background:' + color + '">' + escapeHtml(getInitials(driver.driverName)) + '</div>' +
+          '<div><div class="popup-name">' + escapeHtml(driver.driverName) + '</div>' +
+          '<div class="popup-vehicle">' + escapeHtml(driver.vehicleRegNo || '') + '</div></div>' +
         '</div>' +
         '<div class="popup-details">' +
-          '<div class="popup-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ' + speedText + '</div>' +
-          '<div class="popup-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ' + driver.latitude.toFixed(5) + ', ' + driver.longitude.toFixed(5) + '</div>' +
+          '<div class="popup-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> ' + escapeHtml(speedText) + '</div>' +
+          '<div class="popup-row"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> ' + escapeHtml(driver.latitude.toFixed(5)) + ', ' + escapeHtml(driver.longitude.toFixed(5)) + '</div>' +
           orderHtml +
         '</div>' +
-        '<div class="popup-time">Senast uppdaterad: ' + timeAgo(driver.updatedAt) + '</div>' +
+        '<div class="popup-time">Senast uppdaterad: ' + escapeHtml(timeAgo(driver.updatedAt)) + '</div>' +
       '</div>';
     }
 
@@ -721,14 +731,14 @@
         var color = getColor(i);
         var statusClass = driver.status === 'active' ? 'driver-status-active' : (driver.status === 'idle' ? 'driver-status-idle' : 'driver-status-offline');
         var statusLabel = driver.status === 'active' ? 'Aktiv' : (driver.status === 'idle' ? 'Vilande' : 'Offline');
-        var detail = driver.currentOrderNumber || (driver.vehicleRegNo || 'Inget uppdrag');
+        var detail = escapeHtml(driver.currentOrderNumber || driver.vehicleRegNo || 'Inget uppdrag');
         html += '<div class="driver-list-item" onclick="focusDriver(' + i + ')">' +
-          '<div class="driver-avatar" style="background:' + color + '">' + getInitials(driver.driverName) + '</div>' +
+          '<div class="driver-avatar" style="background:' + color + '">' + escapeHtml(getInitials(driver.driverName)) + '</div>' +
           '<div class="driver-info">' +
-            '<div class="driver-info-name">' + driver.driverName + '</div>' +
-            '<div class="driver-info-detail">' + detail + ' &middot; ' + timeAgo(driver.updatedAt) + '</div>' +
+            '<div class="driver-info-name">' + escapeHtml(driver.driverName) + '</div>' +
+            '<div class="driver-info-detail">' + detail + ' &middot; ' + escapeHtml(timeAgo(driver.updatedAt)) + '</div>' +
           '</div>' +
-          '<span class="driver-status-badge ' + statusClass + '">' + statusLabel + '</span>' +
+          '<span class="driver-status-badge ' + statusClass + '">' + escapeHtml(statusLabel) + '</span>' +
         '</div>';
       });
       listEl.innerHTML = html;
@@ -752,14 +762,8 @@
       fetchJobs();
     }
 
-    function getPlannerToken() {
-      var match = document.cookie.split(';').map(function(c) { return c.trim(); }).find(function(c) { return c.startsWith('planner_token='); });
-      return match ? match.slice('planner_token='.length) : '';
-    }
-
     function plannerFetch(url) {
-      var token = getPlannerToken();
-      return fetch(url, { headers: token ? { 'Authorization': 'Bearer ' + token } : {} })
+      return fetch(url, { credentials: 'include' })
         .then(function(r) {
           if (r.status === 401 || r.status === 403) {
             window.location.href = '/planner/map';
