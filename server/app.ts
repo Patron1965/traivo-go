@@ -146,6 +146,10 @@ function deprecationHeaders(_req: express.Request, res: express.Response, next: 
   next();
 }
 
+function derivePlannerSessionToken(plannerKey: string): string {
+  return crypto.createHmac('sha256', plannerKey).update('planner-session-v1').digest('hex');
+}
+
 function plannerAuthMiddleware(req: express.Request, res: express.Response, next: express.NextFunction) {
   const plannerKey = process.env.PLANNER_API_KEY;
   if (!plannerKey) {
@@ -154,13 +158,22 @@ function plannerAuthMiddleware(req: express.Request, res: express.Response, next
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7);
-    if (token === plannerKey) return next();
+    let bearerValid = false;
+    try {
+      bearerValid = token.length === plannerKey.length &&
+        crypto.timingSafeEqual(Buffer.from(token), Buffer.from(plannerKey));
+    } catch {
+      bearerValid = false;
+    }
+    if (bearerValid) return next();
     return res.status(403).json({ error: 'Ogiltiga uppgifter' });
   }
   const cookieHeader = req.headers.cookie || '';
   const tokenCookie = cookieHeader.split(';').map(c => c.trim()).find(c => c.startsWith('planner_token='));
   const cookieToken = tokenCookie ? tokenCookie.slice('planner_token='.length) : '';
-  if (cookieToken === plannerKey) return next();
+  const expectedSessionToken = derivePlannerSessionToken(plannerKey);
+  if (cookieToken.length === expectedSessionToken.length &&
+      crypto.timingSafeEqual(Buffer.from(cookieToken), Buffer.from(expectedSessionToken))) return next();
   res.set('WWW-Authenticate', 'Bearer realm="Planner API"');
   return res.status(401).json({ error: 'Autentisering krävs' });
 }
@@ -447,10 +460,20 @@ app.post('/planner/login', express.urlencoded({ extended: false }), (req, res) =
     return res.status(503).send('<h1>Planner-åtkomst är inte konfigurerad</h1>');
   }
   const submittedToken = (req.body.token as string) || '';
-  if (submittedToken !== plannerKey) {
+  let valid = false;
+  try {
+    valid = submittedToken.length === plannerKey.length &&
+      crypto.timingSafeEqual(Buffer.from(submittedToken), Buffer.from(plannerKey));
+  } catch {
+    valid = false;
+  }
+  if (!valid) {
     return res.redirect('/planner/map?error=1');
   }
-  res.setHeader('Set-Cookie', `planner_token=${plannerKey}; HttpOnly; SameSite=Strict; Path=/`);
+  const sessionToken = derivePlannerSessionToken(plannerKey);
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const securePart = isHttps ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `planner_token=${sessionToken}; HttpOnly; SameSite=Strict; Path=/${securePart}`);
   res.redirect('/planner/map');
 });
 
@@ -462,7 +485,15 @@ app.get('/planner/map', (req, res) => {
   const cookieHeader = req.headers.cookie || '';
   const tokenCookie = cookieHeader.split(';').map(c => c.trim()).find(c => c.startsWith('planner_token='));
   const cookieToken = tokenCookie ? tokenCookie.slice('planner_token='.length) : '';
-  if (cookieToken !== plannerKey) {
+  const expectedSessionToken = derivePlannerSessionToken(plannerKey);
+  let validSession = false;
+  try {
+    validSession = cookieToken.length === expectedSessionToken.length &&
+      crypto.timingSafeEqual(Buffer.from(cookieToken), Buffer.from(expectedSessionToken));
+  } catch {
+    validSession = false;
+  }
+  if (!validSession) {
     return res.status(401).sendFile(path.join(templatesDir, 'planner-login.html'));
   }
   res.sendFile(path.join(templatesDir, 'planner-map.html'));
