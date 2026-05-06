@@ -67,11 +67,7 @@ function useNotificationResponseListener() {
 
 function UrgentJobSocketBridge() {
   const { user } = useAuth();
-  const { addHandler } = useWebSocket(
-    user?.id,
-    user?.tenantId || 'plannix-demo',
-    undefined
-  );
+  const { addHandler } = useWebSocket(user?.id);
   useUrgentJobSocket(addHandler);
   return null;
 }

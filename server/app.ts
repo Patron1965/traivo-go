@@ -56,9 +56,6 @@ io.on('connection', (socket) => {
       return;
     }
     socket.join(`resource:${authenticatedResourceId}`);
-    if (authenticatedTenantId) {
-      socket.join(`tenant:${authenticatedTenantId}`);
-    }
     if (data.teamId) {
       const requestedTeamId = String(data.teamId);
       if (!Array.isArray(allowedTeamIds) || !allowedTeamIds.includes(requestedTeamId)) {
@@ -87,9 +84,7 @@ io.on('connection', (socket) => {
       return;
     }
     const safeData = { ...data, resourceId: authenticatedResourceId, tenantId: authenticatedTenantId };
-    if (authenticatedTenantId) {
-      socket.to(`tenant:${authenticatedTenantId}`).emit('position_update', safeData);
-    }
+    socket.to(`resource:${authenticatedResourceId}`).emit('position_update', safeData);
   });
 
   socket.on('route:optimized', (data: any) => {

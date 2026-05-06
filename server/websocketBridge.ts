@@ -138,11 +138,8 @@ async function connectUpstream(localIo: SocketIOServer, upstreamUrl: string) {
           }
         } else if (data?.resourceId) {
           localIo.to(`resource:${data.resourceId}`).emit(eventName, data);
-          localIo.to(`tenant:${data.tenantId || 'plannix-demo'}`).emit(eventName, data);
-        } else if (data?.tenantId) {
-          localIo.to(`tenant:${data.tenantId}`).emit(eventName, data);
         } else {
-          logBridge(`Droppar ${eventName} — saknar resourceId/tenantId`);
+          logBridge(`Droppar ${eventName} — saknar resourceId/teamId`);
         }
       });
     }

@@ -171,7 +171,7 @@ export function MapScreen({ navigation }: any) {
   const { status: optStatus, progress: optProgress, isOptimizing, submitOptimization } = useRouteOptimization();
   const { user } = useAuth();
   const hasFittedForOptRef = useRef(false);
-  const { addHandler } = useWebSocket(user?.id, user?.tenantId);
+  const { addHandler } = useWebSocket(user?.id);
 
   useEffect(() => {
     const removeHandler = addHandler((event) => {

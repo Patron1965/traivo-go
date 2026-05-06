@@ -32,7 +32,7 @@ const INITIAL_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
 const BACKOFF_MULTIPLIER = 2;
 
-export function useWebSocket(resourceId?: string | number, tenantId?: string, teamId?: string | number) {
+export function useWebSocket(resourceId?: string | number, teamId?: string | number) {
   const queryClient = useQueryClient();
   const socketRef = useRef<any>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -164,7 +164,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
         setIsConnected(true);
         backoffRef.current = INITIAL_BACKOFF_MS;
         if (resourceId) {
-          socket.emit('join', { resourceId: String(resourceId), tenantId, teamId: teamId ? String(teamId) : undefined });
+          socket.emit('join', { resourceId: String(resourceId), teamId: teamId ? String(teamId) : undefined });
         }
         pingIntervalRef.current = setInterval(() => {
           if (connectionIdRef.current === connId) {
@@ -324,7 +324,7 @@ export function useWebSocket(resourceId?: string | number, tenantId?: string, te
         scheduleReconnect(connId);
       }
     }
-  }, [resourceId, tenantId, teamId, queryClient, scheduleReconnect, emitEvent]);
+  }, [resourceId, teamId, queryClient, scheduleReconnect, emitEvent]);
 
   const connect = useCallback(() => {
     const connId = ++connectionIdRef.current;
