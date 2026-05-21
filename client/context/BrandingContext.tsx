@@ -19,7 +19,7 @@ export interface TenantBranding {
  * `new CustomEvent(TEST_BRANDING_EVENT, { detail: { colors } })` to switch
  * the active brand colors in-place without hitting the server.
  */
-export const TEST_BRANDING_EVENT = 'plannix:set-branding';
+export const TEST_BRANDING_EVENT = 'traivo:set-branding';
 
 export interface TestBrandingEventDetail {
   colors: Partial<TenantBrandingColors>;
@@ -163,7 +163,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     const isStale = () => requestIdRef.current !== myRequestId;
 
     // Step 1: when active tenant changes, never keep the previous tenant's
-    // branding visible. Show this tenant's cache if any, else Plannix default.
+    // branding visible. Show this tenant's cache if any, else Traivo default.
     let resolvedFromCache: TenantBranding | null = null;
     if (activeTenantId) {
       resolvedFromCache = await readCache(activeTenantId);
@@ -171,7 +171,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       if (resolvedFromCache) {
         applyBranding(resolvedFromCache);
       } else {
-        // No cached branding for this tenant — start from Plannix defaults so
+        // No cached branding for this tenant — start from Traivo defaults so
         // we never show another tenant's colors/logo while we fetch.
         resetBrandColors();
         applyBranding(PLANNIX_DEFAULT_BRANDING);
@@ -179,7 +179,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
 
     // Step 2: fetch fresh branding. On any failure, fall back deterministically
-    // to cached(activeTenant) ?? Plannix default — never retain prior tenant.
+    // to cached(activeTenant) ?? Traivo default — never retain prior tenant.
     try {
       const data = await apiRequest('GET', '/api/mobile/tenant-branding', undefined, token);
       if (isStale()) return;

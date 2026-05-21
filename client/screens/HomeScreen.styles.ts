@@ -5,6 +5,22 @@ import { Colors, Spacing, FontSize, BorderRadius, Shadows } from '../constants/t
 // Reading `Colors.*` inside the function evaluates the getter-backed
 // values at call-time, so each invocation reflects the current tenant.
 export const createHomeStyles = () => StyleSheet.create({
+  degradedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 8,
+    backgroundColor: Colors.warning,
+  },
+  slaBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 8,
+    backgroundColor: '#C0392B',
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,

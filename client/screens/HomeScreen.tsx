@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react';
-import { View, ScrollView, RefreshControl, Animated } from 'react-native';
+import { View, ScrollView, RefreshControl, Animated, Pressable } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
 import { useOfflinePendingCount } from '../hooks/useOfflineSync';
 import { useDisruptionMonitor } from '../hooks/useDisruptionMonitor';
+import { useWebSocket } from '../hooks/useWebSocket';
 import { WorkTimeCard } from '../components/home/WorkTimeCard';
 import { NextOrderCard } from '../components/home/NextOrderCard';
 import { OrderPreviewList } from '../components/home/OrderPreviewList';
@@ -61,6 +62,22 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   const { partner } = useTeam();
   const pendingCount = useOfflinePendingCount();
   useDisruptionMonitor();
+
+  const { data: integrationsHealth } = useQuery<{ status: string; integrations: Array<{ name: string; status: string; critical?: boolean }> }>({
+    queryKey: ['/api/v1/system/integrations/health'],
+    staleTime: 55000,
+    refetchInterval: 60000,
+  });
+  const isDegraded = integrationsHealth?.status === 'degraded' ||
+    integrationsHealth?.integrations?.some(i => i.critical && i.status !== 'ok' && i.status !== 'healthy');
+
+  const [slaBannerOrder, setSlaBannerOrder] = useState<{ orderId: string; orderNumber?: string } | null>(null);
+  const { addHandler } = useWebSocket(user?.resourceId, user?.teamId);
+  useEffect(() => {
+    return addHandler('sla_risk_critical', (data: any) => {
+      if (data?.orderId) setSlaBannerOrder({ orderId: data.orderId, orderNumber: data.orderNumber });
+    });
+  }, [addHandler]);
 
   const syncBadgeOpacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -169,6 +186,25 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
 
   return (
     <View style={styles.outerContainer}>
+      {isDegraded ? (
+        <View style={styles.degradedBanner} testID="banner-degraded">
+          <Feather name="alert-circle" size={14} color="#fff" />
+          <ThemedText variant="caption" color="#fff" style={{ flex: 1 }}>
+            Anslutningen till Traivo One är begränsad — viss data kan vara försenad.
+          </ThemedText>
+        </View>
+      ) : null}
+      {slaBannerOrder ? (
+        <View style={styles.slaBanner} testID="banner-sla-risk">
+          <Feather name="clock" size={14} color="#fff" />
+          <ThemedText variant="caption" color="#fff" style={{ flex: 1 }}>
+            SLA-risk: order {slaBannerOrder.orderNumber || slaBannerOrder.orderId} riskerar att inte slutföras i tid.
+          </ThemedText>
+          <Pressable onPress={() => setSlaBannerOrder(null)} testID="button-dismiss-sla-banner">
+            <Feather name="x" size={16} color="#fff" />
+          </Pressable>
+        </View>
+      ) : null}
       <ScrollView
         style={styles.container}
         contentContainerStyle={[

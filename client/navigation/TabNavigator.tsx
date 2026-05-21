@@ -18,7 +18,7 @@ import { hapticLight } from '../utils/haptics';
 
 const Tab = createBottomTabNavigator();
 
-const FALLBACK_LOGO = require('../../assets/plannix-logo.png');
+const FALLBACK_LOGO = require('../../assets/traivo-logo.png');
 
 function HeaderTitle() {
   const { branding } = useBranding();

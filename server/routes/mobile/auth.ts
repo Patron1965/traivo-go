@@ -41,10 +41,18 @@ router.post('/login', async (req, res) => {
         resource,
       });
     } else {
-      res.status(status || 401).json({
-        success: false,
-        error: data.error || data.message || 'Inloggningen misslyckades',
-      });
+      let errorMsg = data.error || data.message || 'Inloggningen misslyckades';
+      if (status === 401 && (
+        /tenant/i.test(errorMsg) ||
+        /organization/i.test(errorMsg) ||
+        /not assigned/i.test(errorMsg) ||
+        /no.*assign/i.test(errorMsg) ||
+        /ingen.*tilldelning/i.test(errorMsg) ||
+        /ingen.*organisation/i.test(errorMsg)
+      )) {
+        errorMsg = 'Ditt konto är inte kopplat till någon organisation. Kontakta din administratör.';
+      }
+      res.status(status || 401).json({ success: false, error: errorMsg });
     }
   } catch (error: any) {
     console.error('[LIVE] Login proxy error:', error.message);

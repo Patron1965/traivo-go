@@ -437,7 +437,7 @@ export function InspectionScreen({ route, navigation }: any) {
 
   return (
     <View style={styles.container} testID="screen-Inspection">
-      <TestCrashTrigger eventName="plannix:test-crash-screen-inspection" />
+      <TestCrashTrigger eventName="traivo:test-crash-screen-inspection" />
       <ScrollView
         contentContainerStyle={[
           styles.content,

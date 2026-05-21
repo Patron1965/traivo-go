@@ -17,7 +17,7 @@ import { useBranding, useThemeColors, useThemedStyles } from '../context/Brandin
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 
-const FALLBACK_LOGO = require('../../assets/plannix-logo.png');
+const FALLBACK_LOGO = require('../../assets/traivo-logo.png');
 
 type LoginMode = 'pin' | 'email_pin' | 'credentials';
 
@@ -38,6 +38,7 @@ export function LoginScreen() {
   const [rateLimited, setRateLimited] = useState(false);
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
   const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [backendDown, setBackendDown] = useState(false);
 
   function startRateLimitCooldown(seconds = 60) {
     setRateLimited(true);
@@ -58,7 +59,12 @@ export function LoginScreen() {
   }
 
   useEffect(() => {
+    let cancelled = false;
+    apiRequest('GET', '/api/health').catch(() => {
+      if (!cancelled) setBackendDown(true);
+    });
     return () => {
+      cancelled = true;
       if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
     };
   }, []);
@@ -125,6 +131,15 @@ export function LoginScreen() {
         style={[styles.container, { paddingTop: insets.top + Spacing.xxxl }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {backendDown ? (
+          <View style={styles.backendDownBanner} testID="banner-backend-down">
+            <Feather name="wifi-off" size={16} color="#fff" />
+            <ThemedText variant="caption" color="#fff" style={{ flex: 1 }}>
+              Servern är otillgänglig — kontrollera din anslutning och försök igen.
+            </ThemedText>
+          </View>
+        ) : null}
+
         <View style={styles.header}>
           <Image
             source={branding.logoUrl ? { uri: branding.logoUrl } : FALLBACK_LOGO}
@@ -340,6 +355,15 @@ export function LoginScreen() {
 
 // Themed style factory: see useThemedStyles in BrandingContext.
 const createLoginStyles = () => StyleSheet.create({
+  backendDownBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(220,38,38,0.85)',
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
   gradient: {
     flex: 1,
   },

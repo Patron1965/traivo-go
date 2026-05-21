@@ -310,6 +310,20 @@ export function useWebSocket(resourceId?: string | number, teamId?: string | num
         console.log(`[WebSocket] Urgent job response ack: ${data?.jobId} → ${data?.status}`);
       });
 
+      socket.on('optimization_complete', (data: any) => {
+        emitEvent(connId, 'optimization_complete', data);
+        scheduleOrdersInvalidate();
+        queryClient.invalidateQueries({ queryKey: ['/api/mobile/route'] });
+      });
+
+      socket.on('optimization_failed', (data: any) => {
+        emitEvent(connId, 'optimization_failed', data);
+      });
+
+      socket.on('sla_risk_critical', (data: any) => {
+        emitEvent(connId, 'sla_risk_critical', data);
+      });
+
       socket.on('pong', () => {});
 
       if (connectionIdRef.current !== connId) {

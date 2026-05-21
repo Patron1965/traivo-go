@@ -14,6 +14,7 @@ import { startWebSocketBridge, stopWebSocketBridge, getBridgeStatus } from './we
 import { wsTokens } from './routes/mobile/notifications';
 import { requireAuth } from './middleware/requireAuth';
 import { aiRateLimit } from './middleware/aiRateLimit';
+import { TRAIVO_API_URL, IS_MOCK_MODE, plannixFetch, getAuthHeader } from './routes/mobile/proxyHelper';
 
 const app = express();
 const server = http.createServer(app);
@@ -231,9 +232,27 @@ app.get(['/api/v1/mobile/version-check', '/api/mobile/version-check'], (req, res
   });
 });
 
-app.get(['/api/v1/health', '/api/health'], (_req, res) => {
+app.get(['/api/v1/health', '/api/health', '/healthz'], (_req, res) => {
   const bridge = getBridgeStatus();
-  res.json({ status: 'ok', service: 'plannix-go-api', wsBridge: bridge, apiVersion: 'v1' });
+  res.json({ status: 'ok', service: 'traivo-go-api', wsBridge: bridge, apiVersion: 'v1' });
+});
+
+app.get(['/api/v1/system/integrations/health', '/api/system/integrations/health'], async (req, res) => {
+  if (IS_MOCK_MODE) {
+    return res.json({ status: 'ok', integrations: [], timestamp: new Date().toISOString() });
+  }
+  try {
+    const { status, data } = await plannixFetch('/api/v1/system/integrations/health', {
+      headers: getAuthHeader(req as any),
+    });
+    res.status(status).json(data);
+  } catch {
+    res.json({
+      status: 'degraded',
+      integrations: [{ name: 'traivo-one', status: 'unreachable', critical: true }],
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 const projectRoot = process.cwd();
@@ -558,29 +577,26 @@ process.on('SIGINT', () => {
 
 const PORT = 5000;
 server.listen(PORT, '0.0.0.0', () => {
-  const plannixUrl = process.env.PLANNIX_API_URL || process.env.KINAB_API_URL;
-  const mockMode = !plannixUrl || process.env.PLANNIX_MOCK_MODE === 'true' || process.env.KINAB_MOCK_MODE === 'true';
-
   console.log('');
   console.log('=============================================');
-  console.log(`  TRAIVO GO SERVER — ${mockMode ? 'MOCK-LAGE' : 'LIVE-LAGE'}`);
+  console.log(`  TRAIVO GO SERVER — ${IS_MOCK_MODE ? 'MOCK-LAGE' : 'LIVE-LAGE'}`);
   console.log('=============================================');
   console.log(`  Port: ${PORT}`);
-  if (mockMode) {
+  if (IS_MOCK_MODE) {
     console.log('  Lage: MOCK (returnerar testdata)');
-    console.log('  Tips: Satt PLANNIX_API_URL for att ansluta till Traivo One');
+    console.log('  Tips: Satt TRAIVO_API_URL for att ansluta till Traivo One');
     if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
       console.warn('');
       console.warn('  [SECURITY WARNING] AI_INTEGRATIONS_OPENAI_API_KEY is set while');
-      console.warn('  the server is running in MOCK mode. AI endpoints use a static');
+      console.warn('  the server is running i MOCK mode. AI endpoints use a static');
       console.warn('  hardcoded token for auth, which is unsuitable for internet-facing');
-      console.warn('  deployments with a real OpenAI key. Set PLANNIX_API_URL to enable');
+      console.warn('  deployments with a real OpenAI key. Set TRAIVO_API_URL to enable');
       console.warn('  live token validation, or remove the OpenAI key in mock environments.');
       console.warn('');
     }
   } else {
     console.log(`  Lage: LIVE`);
-    console.log(`  Backend: ${plannixUrl}`);
+    console.log(`  Backend: ${TRAIVO_API_URL}`);
   }
   console.log('=============================================');
   console.log('');
@@ -596,10 +612,10 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log('Warning: Bundles missing. Run: bash scripts/build.sh');
   }
 
-  if (!mockMode && plannixUrl) {
-    startWebSocketBridge(io, plannixUrl);
+  if (!IS_MOCK_MODE && TRAIVO_API_URL) {
+    startWebSocketBridge(io, TRAIVO_API_URL);
   } else {
-    console.log('[WS-BRIDGE] Ingen PLANNIX_API_URL — bridge inaktiv (mock-lage)');
+    console.log('[WS-BRIDGE] Ingen TRAIVO_API_URL — bridge inaktiv (mock-lage)');
   }
 });
 

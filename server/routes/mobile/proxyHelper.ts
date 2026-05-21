@@ -1,15 +1,23 @@
 import { pool } from '../../db';
 
-const PLANNIX_API_URL = process.env.PLANNIX_API_URL || process.env.KINAB_API_URL || '';
-const IS_MOCK_MODE = !PLANNIX_API_URL || process.env.PLANNIX_MOCK_MODE === 'true' || process.env.KINAB_MOCK_MODE === 'true';
+const TRAIVO_API_URL = process.env.TRAIVO_API_URL || process.env.PLANNIX_API_URL || process.env.KINAB_API_URL || '';
+const PLANNIX_API_URL = TRAIVO_API_URL;
+const _MOCK_ENV = process.env.PLANNIX_MOCK_MODE === 'true' || process.env.KINAB_MOCK_MODE === 'true';
+const IS_MOCK_MODE = process.env.NODE_ENV === 'production'
+  ? false
+  : (!TRAIVO_API_URL || _MOCK_ENV);
+
+const LONG_TIMEOUT_PATHS = ['/optimize', '/sync', '/route'];
 
 async function plannixFetch(path: string, options: RequestInit = {}): Promise<{ status: number; data: any }> {
-  const url = `${PLANNIX_API_URL}${path}`;
+  const url = `${TRAIVO_API_URL}${path}`;
   const method = (options.method || 'GET').toUpperCase();
+  const isLongTimeout = LONG_TIMEOUT_PATHS.some(p => path.includes(p));
+  const timeoutMs = isLongTimeout ? 30000 : 12000;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    console.log(`  [PROXY] ${method} ${url}`);
+    console.log(`  [PROXY] ${method} ${path}`);
     const response = await fetch(url, {
       ...options,
       signal: controller.signal,
@@ -23,20 +31,20 @@ async function plannixFetch(path: string, options: RequestInit = {}): Promise<{ 
     console.log(`  [PROXY] ${method} ${path} → ${response.status}`);
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      console.error(`  [PROXY] Plannix API svarade med ${contentType} istället för JSON: ${path}`);
-      throw new Error('Plannix-servern svarade inte med JSON (kan vara nere)');
+      console.error(`  [PROXY] Traivo One svarade med ${contentType} istället för JSON: ${path}`);
+      throw new Error('Traivo One svarade inte med JSON (kan vara nere)');
     }
     const data = await response.json().catch(() => ({}));
     return { status: response.status, data };
   } catch (error: any) {
     clearTimeout(timeout);
     const isTimeout = error.name === 'AbortError';
-    const reason = isTimeout ? 'timeout (8s)' : error.message;
+    const reason = isTimeout ? `timeout (${timeoutMs / 1000}s)` : error.message;
     console.error(`  [PROXY] FEL ${method} ${path}: ${reason}`);
     if (isTimeout) {
-      throw new Error('Plannix-servern svarade inte i tid. Försök igen.');
+      throw new Error('Traivo One svarade inte i tid. Försök igen.');
     }
-    throw new Error(`Kunde inte nå Plannix-servern: ${error.message}`);
+    throw new Error(`Kunde inte nå Traivo One: ${error.message}`);
   }
 }
 
@@ -275,6 +283,7 @@ async function handleTimeEntries(orderId: string, driverId: string, newStatus: s
 }
 
 export {
+  TRAIVO_API_URL,
   PLANNIX_API_URL,
   IS_MOCK_MODE,
   plannixFetch,
