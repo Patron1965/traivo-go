@@ -405,6 +405,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
 
   const prevResourceIdRef = useRef<string | number | undefined>(undefined);
   const [reassignWarning, setReassignWarning] = useState(false);
+  const [activeTab, setActiveTab] = useState<'info' | 'actions' | 'time' | 'notes'>('info');
+  const [showAutoAdvance, setShowAutoAdvance] = useState(false);
+  const [autoAdvanceCountdown, setAutoAdvanceCountdown] = useState(5);
+  const autoAdvanceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { data: order, isLoading } = useQuery<Order>({
     queryKey: [`/api/mobile/v2/orders/${orderId}`],
@@ -518,13 +522,38 @@ export function OrderDetailScreen({ route, navigation }: any) {
       triggerNotification(NotificationFeedbackType.Success);
       const finishStatuses: OrderStatus[] = ['completed', 'utford', 'avslutad', 'fakturerad', 'impossible'];
       if (finishStatuses.includes(variables.status)) {
-        navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+        startAutoAdvance();
       }
     },
     onError: () => {
       triggerNotification(NotificationFeedbackType.Error);
     },
   });
+
+  function startAutoAdvance() {
+    setShowAutoAdvance(true);
+    setAutoAdvanceCountdown(5);
+    let count = 5;
+    autoAdvanceTimerRef.current = setInterval(() => {
+      count--;
+      setAutoAdvanceCountdown(count);
+      if (count <= 0) {
+        if (autoAdvanceTimerRef.current) clearInterval(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+        setShowAutoAdvance(false);
+        navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+      }
+    }, 1000);
+  }
+
+  function cancelAutoAdvance() {
+    if (autoAdvanceTimerRef.current) {
+      clearInterval(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    setShowAutoAdvance(false);
+    setAutoAdvanceCountdown(5);
+  }
 
   const subStepMutation = useMutation({
     mutationFn: ({ stepId, completed }: { stepId: number; completed: boolean }) =>
@@ -753,9 +782,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
   return (
     <View style={styles.container} testID="screen-OrderDetail">
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: headerHeight + Spacing.lg, paddingBottom: isFinished ? insets.bottom + Spacing.xl : 140 },
+          { paddingTop: headerHeight + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
         ]}
       >
         <View style={styles.headerSection}>
@@ -933,6 +963,8 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </Card>
         ) : null}
 
+        {activeTab === 'info' ? (
+        <>
         {(deps.length > 0 || (dependencyStatus && dependencyStatus.length > 0)) ? (
           <Card>
             <ThemedText variant="label" style={styles.sectionLabel}>Beroenden</ThemedText>
@@ -1149,7 +1181,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
         ) : null}
 
         <ContactInfo contacts={order.contacts} onCall={callContact} />
+        </>
+        ) : null}
 
+        {activeTab === 'notes' ? (
         <Card>
           <ThemedText variant="label" style={styles.sectionLabel}>Anteckningar</ThemedText>
           {notes.length > 0 ? (
@@ -1195,7 +1230,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
             </Pressable>
           </View>
         </Card>
+        ) : null}
 
+        {activeTab === 'actions' ? (
+        <>
         <ActionButtons
           status={order.status}
           showCustomerSignOff={order.status === 'in_progress' || order.status === 'paborjad' || order.status === 'completed' || order.status === 'utford'}
@@ -1218,8 +1256,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
             </ThemedText>
           </View>
         ) : null}
+        </>
+        ) : null}
 
-        {timeEntries && timeEntries.length > 0 ? (() => {
+        {activeTab === 'time' && timeEntries && timeEntries.length > 0 ? (() => {
           const MIN_VISIBLE_SECONDS = 60;
           const visibleEntries = showAllTimeEntries
             ? timeEntries
@@ -1324,6 +1364,35 @@ export function OrderDetailScreen({ route, navigation }: any) {
         })() : null}
       </ScrollView>
 
+      <View style={styles.tabBar}>
+        {([
+          { id: 'info', label: 'Info', icon: 'info' },
+          { id: 'actions', label: 'Åtgärd', icon: 'zap' },
+          { id: 'time', label: 'Tid', icon: 'clock' },
+          { id: 'notes', label: 'Ant.', icon: 'edit-2' },
+        ] as const).map(tab => (
+          <Pressable
+            key={tab.id}
+            style={[styles.tabBarItem, activeTab === tab.id ? styles.tabBarItemActive : null]}
+            onPress={() => setActiveTab(tab.id)}
+            testID={`tab-${tab.id}`}
+          >
+            <Feather
+              name={tab.icon}
+              size={18}
+              color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
+            />
+            <ThemedText
+              variant="caption"
+              color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
+              style={activeTab === tab.id ? styles.tabLabelActive : undefined}
+            >
+              {tab.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
       {!isFinished && !order.isLocked ? (
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
           <Pressable
@@ -1383,6 +1452,48 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </ThemedText>
         </View>
       ) : null}
+
+      <Modal
+        visible={showAutoAdvance}
+        transparent
+        animationType="fade"
+        onRequestClose={cancelAutoAdvance}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.autoAdvanceContent}>
+            <View style={[styles.confirmIconCircle, { backgroundColor: Colors.successLight }]}>
+              <Feather name="check-circle" size={40} color={Colors.success} />
+            </View>
+            <ThemedText variant="subheading" style={styles.confirmTitle}>
+              Uppdrag slutfört!
+            </ThemedText>
+            <ThemedText variant="body" color={Colors.textSecondary} style={styles.confirmDesc}>
+              Återgår till orderlistan om {autoAdvanceCountdown} sekunder...
+            </ThemedText>
+            <View style={styles.confirmButtons}>
+              <Pressable
+                style={styles.confirmCancel}
+                onPress={cancelAutoAdvance}
+                testID="button-autoadv-cancel"
+              >
+                <ThemedText variant="body" color={Colors.textSecondary}>Stanna kvar</ThemedText>
+              </Pressable>
+              <Pressable
+                style={[styles.confirmOk, { backgroundColor: Colors.success }]}
+                onPress={() => {
+                  cancelAutoAdvance();
+                  navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+                }}
+                testID="button-autoadv-go"
+              >
+                <ThemedText variant="body" color={Colors.textInverse} style={styles.confirmOkText}>
+                  Gå till listan
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={confirmAction !== null}
@@ -1909,11 +2020,35 @@ const createOrderDetailStyles = () => StyleSheet.create({
     borderRadius: BorderRadius.md,
     marginBottom: Spacing.sm,
   },
+  tabBar: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+  },
+  tabBarItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+    gap: 2,
+  },
+  tabBarItemActive: {
+    borderTopWidth: 2,
+    borderTopColor: Colors.primary,
+  },
+  tabLabelActive: {
+    fontFamily: 'Inter_600SemiBold',
+  },
+  autoAdvanceContent: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    marginHorizontal: Spacing.lg,
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     flexDirection: 'row',
     gap: Spacing.md,
     paddingHorizontal: Spacing.lg,

@@ -1,11 +1,15 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo, ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
-import { setBrandColors, resetBrandColors, PLANNIX_DEFAULT_BRAND_COLORS, BrandColors } from '../constants/theme';
+import { setBrandColors, resetBrandColors, setDarkMode, PLANNIX_DEFAULT_BRAND_COLORS, BrandColors } from '../constants/theme';
 import { useAuth } from './AuthContext';
 
 export type TenantBrandingColors = BrandColors;
+
+export type ThemePreference = 'auto' | 'light' | 'dark';
+
+const THEME_PREF_KEY = '@traivo_theme_preference';
 
 export interface TenantBranding {
   tenantId: string;
@@ -42,16 +46,31 @@ interface BrandingContextValue {
   branding: TenantBranding;
   isLoading: boolean;
   refresh: () => Promise<void>;
+  isDark: boolean;
+  themePreference: ThemePreference;
+  setThemePreference: (pref: ThemePreference) => void;
 }
 
 const BrandingContext = createContext<BrandingContextValue>({
   branding: PLANNIX_DEFAULT_BRANDING,
   isLoading: false,
   refresh: async () => {},
+  isDark: false,
+  themePreference: 'auto',
+  setThemePreference: () => {},
 });
 
 export function useBranding() {
   return useContext(BrandingContext);
+}
+
+export function useIsDark(): boolean {
+  return useContext(BrandingContext).isDark;
+}
+
+export function useThemePreference(): [ThemePreference, (pref: ThemePreference) => void] {
+  const { themePreference, setThemePreference } = useContext(BrandingContext);
+  return [themePreference, setThemePreference];
 }
 
 /**
@@ -66,14 +85,15 @@ export function useThemeColors(): TenantBrandingColors {
 
 /**
  * Memoized themed StyleSheet factory. The factory is re-run whenever the
- * tenant's brand colors change, so any style that reads from `Colors.primary`
- * etc. inside the factory will reflect the current tenant without remounting
- * the screen. Use this for primary screens that should react instantly to
- * branding switches (Home, Orders, Map, Login, TabNavigator).
+ * tenant's brand colors OR dark mode preference changes, so any style that
+ * reads from `Colors.primary`, `Colors.background` etc. inside the factory
+ * will reflect the current tenant and theme without remounting the screen.
  */
 export function useThemedStyles<T>(factory: (colors: TenantBrandingColors) => T): T {
-  const colors = useThemeColors();
-  return useMemo(() => factory(colors), [colors, factory]);
+  const ctx = useContext(BrandingContext);
+  const colors = ctx.branding.colors;
+  const isDark = ctx.isDark;
+  return useMemo(() => factory(colors), [colors, isDark, factory]);
 }
 
 function colorsEqual(a: TenantBrandingColors, b: TenantBrandingColors): boolean {
@@ -123,6 +143,43 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   // tenants are discarded to avoid cross-tenant branding flicker on
   // rapid tenant switches.
   const requestIdRef = useRef(0);
+
+  // Dark mode support
+  const systemColorScheme = useColorScheme();
+  const [themePreference, setThemePreferenceState] = useState<ThemePreference>('auto');
+
+  const isDark =
+    themePreference === 'dark' ? true :
+    themePreference === 'light' ? false :
+    systemColorScheme === 'dark';
+
+  // Persist theme preference to AsyncStorage
+  const setThemePreference = useCallback(async (pref: ThemePreference) => {
+    setThemePreferenceState(pref);
+    try {
+      await AsyncStorage.setItem(THEME_PREF_KEY, pref);
+    } catch {}
+  }, []);
+
+  // Load persisted theme preference on startup
+  useEffect(() => {
+    (async () => {
+      try {
+        const stored = await AsyncStorage.getItem(THEME_PREF_KEY);
+        if (stored === 'auto' || stored === 'light' || stored === 'dark') {
+          setThemePreferenceState(stored);
+        }
+      } catch {}
+    })();
+  }, []);
+
+  // Keep the mutable theme store in sync with isDark so that Colors getters
+  // return the correct values during the next styled factory evaluation.
+  useEffect(() => {
+    setDarkMode(isDark);
+    // Force a branding state update so useThemedStyles re-runs its factory.
+    setBrandingState(prev => ({ ...prev }));
+  }, [isDark]);
 
   const tenantId = user?.tenantId || null;
 
@@ -250,7 +307,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [applyBranding]);
 
   return (
-    <BrandingContext.Provider value={{ branding, isLoading, refresh: loadBranding }}>
+    <BrandingContext.Provider value={{ branding, isLoading, refresh: loadBranding, isDark, themePreference, setThemePreference }}>
       {children}
     </BrandingContext.Provider>
   );

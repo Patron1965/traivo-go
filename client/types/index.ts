@@ -287,6 +287,7 @@ export interface Order {
   canStart?: boolean;
   blockedBy?: string[];
   apiVersion?: string;
+  isOfflineOnly?: boolean;
 }
 
 export type ExecutionStatus =

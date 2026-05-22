@@ -12,7 +12,7 @@ import { triggerHaptic } from '../utils/haptics';
 import { ThemedText } from '../components/ThemedText';
 import { Card } from '../components/Card';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
-import { useThemedStyles } from '../context/BrandingContext';
+import { useThemedStyles, useThemePreference } from '../context/BrandingContext';
 
 const MAP_APP_OPTIONS: { value: MapApp; label: string; icon: string }[] = [
   { value: 'google', label: 'Google Maps', icon: 'map' },
@@ -28,6 +28,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const { settings, updateSetting } = useSettings();
   const { preferences, updatePreference } = usePreferences();
   const { isTracking, startTracking, stopTracking } = useGpsTracking();
+  const [themePreference, setThemePreference] = useThemePreference();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
 
@@ -187,25 +188,40 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           />
         </View>
         <View style={styles.divider} />
-        <View style={styles.settingRow}>
+        <View style={styles.appearanceSection}>
           <View style={styles.settingLeft}>
             <View style={[styles.iconCircle, { backgroundColor: '#E8F0FE' }]}>
-              <Feather name="moon" size={16} color="#5B6ABF" />
+              <Feather name="sun" size={16} color="#5B6ABF" />
             </View>
-            <View style={styles.settingText}>
-              <ThemedText variant="body">Mörkt läge</ThemedText>
-              <ThemedText variant="caption" color={Colors.textSecondary}>
-                Kommer snart
-              </ThemedText>
-            </View>
+            <ThemedText variant="body">Utseende</ThemedText>
           </View>
-          <Switch
-            value={settings.darkMode}
-            onValueChange={(v) => handleToggle('darkMode', 'darkMode', v)}
-            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-            thumbColor={settings.darkMode ? Colors.primary : Colors.textMuted}
-            testID="switch-darkmode"
-          />
+          <View style={styles.appearanceSelector}>
+            {([
+              { value: 'auto', label: 'Automatisk', icon: 'monitor' },
+              { value: 'light', label: 'Ljust', icon: 'sun' },
+              { value: 'dark', label: 'Mörkt', icon: 'moon' },
+            ] as const).map(opt => (
+              <Pressable
+                key={opt.value}
+                style={[styles.appearanceButton, themePreference === opt.value ? styles.appearanceButtonActive : null]}
+                onPress={() => setThemePreference(opt.value)}
+                testID={`button-appearance-${opt.value}`}
+              >
+                <Feather
+                  name={opt.icon}
+                  size={16}
+                  color={themePreference === opt.value ? Colors.primary : Colors.textMuted}
+                />
+                <ThemedText
+                  variant="caption"
+                  color={themePreference === opt.value ? Colors.primary : Colors.textMuted}
+                  style={themePreference === opt.value ? styles.appearanceLabelActive : undefined}
+                >
+                  {opt.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
         </View>
       </Card>
 
@@ -399,6 +415,33 @@ const createSettingsStyles = () => StyleSheet.create({
     gap: Spacing.md,
     flex: 1,
     marginRight: Spacing.md,
+  },
+  appearanceSection: {
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  appearanceSelector: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  appearanceButton: {
+    flex: 1,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
+    gap: 4,
+    minHeight: 56,
+  },
+  appearanceButtonActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '12',
+  },
+  appearanceLabelActive: {
+    fontFamily: 'Inter_600SemiBold',
   },
   iconCircle: {
     width: 36,

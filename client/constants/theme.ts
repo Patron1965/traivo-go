@@ -1,4 +1,5 @@
 import { Dimensions, Platform } from 'react-native';
+import { DarkColors } from './darkTheme';
 
 const { width, height } = Dimensions.get('window');
 
@@ -34,7 +35,19 @@ export function resetBrandColors(): void {
   Object.assign(_brandStore, PLANNIX_DEFAULT_BRAND_COLORS);
 }
 
+// Dark mode store — toggled by BrandingContext when theme preference changes
+const _darkStore = { isDark: false };
+
+export function setDarkMode(isDark: boolean): void {
+  _darkStore.isDark = isDark;
+}
+
+export function getDarkMode(): boolean {
+  return _darkStore.isDark;
+}
+
 export const Colors = {
+  // Brand colors (always via getters — tenant-overridable)
   get primary() { return _brandStore.primary; },
   get primaryLight() { return _brandStore.primaryLight; },
   get primaryDark() { return _brandStore.primaryDark; },
@@ -43,32 +56,37 @@ export const Colors = {
   get accent() { return _brandStore.accent; },
   get accentLight() { return _brandStore.accentLight; },
 
+  // Semantic colours — static in light mode, dark overrides in dark mode
   success: '#2F855A',
-  successLight: '#C6F6D5',
+  get successLight() { return _darkStore.isDark ? DarkColors.successLight : '#C6F6D5'; },
   warning: '#E6A817',
-  warningLight: '#FADE8B',
+  get warningLight() { return _darkStore.isDark ? DarkColors.warningLight : '#FADE8B'; },
   danger: '#C0392B',
-  dangerLight: '#F8C9C4',
+  get dangerLight() { return _darkStore.isDark ? DarkColors.dangerLight : '#F8C9C4'; },
   info: '#2A6496',
-  infoLight: '#A8CDE8',
+  get infoLight() { return _darkStore.isDark ? DarkColors.infoLight : '#A8CDE8'; },
 
-  background: '#F7FAFC',
-  surface: '#FFFFFF',
-  surfaceElevated: '#FFFFFF',
-  card: '#FFFFFF',
-  cardElevated: '#F7FAFC',
+  // Surface colours — dark-mode aware
+  get background() { return _darkStore.isDark ? DarkColors.background : '#F7FAFC'; },
+  get surface() { return _darkStore.isDark ? DarkColors.surface : '#FFFFFF'; },
+  get surfaceElevated() { return _darkStore.isDark ? DarkColors.surfaceElevated : '#FFFFFF'; },
+  get card() { return _darkStore.isDark ? DarkColors.card : '#FFFFFF'; },
+  get cardElevated() { return _darkStore.isDark ? DarkColors.cardElevated : '#F7FAFC'; },
 
-  text: '#1A202C',
-  textSecondary: '#4A5568',
-  textMuted: '#718096',
+  // Text colours
+  get text() { return _darkStore.isDark ? DarkColors.text : '#1A202C'; },
+  get textSecondary() { return _darkStore.isDark ? DarkColors.textSecondary : '#4A5568'; },
+  get textMuted() { return _darkStore.isDark ? DarkColors.textMuted : '#718096'; },
   textInverse: '#FFFFFF',
 
-  border: '#C5D5DC',
-  borderLight: '#DDE8EE',
-  divider: '#EEF4F7',
+  // Border & divider
+  get border() { return _darkStore.isDark ? DarkColors.border : '#C5D5DC'; },
+  get borderLight() { return _darkStore.isDark ? DarkColors.borderLight : '#DDE8EE'; },
+  get divider() { return _darkStore.isDark ? DarkColors.divider : '#EEF4F7'; },
 
-  overlay: 'rgba(0,0,0,0.5)',
+  get overlay() { return _darkStore.isDark ? DarkColors.overlay : 'rgba(0,0,0,0.5)'; },
 
+  // Status colours (unchanged between themes)
   statusNy: '#6B7C8C',
   statusSkapad: '#95A5A6',
   statusPlanerad: '#7DBFB0',

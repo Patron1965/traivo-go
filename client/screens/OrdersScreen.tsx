@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated, Text } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated, Text, Modal } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { FlashList } from '@shopify/flash-list';
@@ -208,6 +208,12 @@ function SwipeableOrderCard({
   const completedSteps = order.subSteps ? order.subSteps.filter(s => s.completed).length : 0;
   const totalSteps = order.subSteps ? order.subSteps.length : 0;
   const stepProgress = totalSteps > 0 ? completedSteps / totalSteps : 0;
+  const [showLongPressModal, setShowLongPressModal] = useState(false);
+
+  const handleLongPress = useCallback(() => {
+    triggerImpact(ImpactFeedbackStyle.Heavy);
+    setShowLongPressModal(true);
+  }, []);
 
   const handleAdvance = useCallback(() => {
     if (nextStatus) {
@@ -310,7 +316,7 @@ function SwipeableOrderCard({
 
           <GestureDetector gesture={pan}>
             <Animated.View style={cardAnimatedStyle}>
-              <Pressable onPress={onPress}>
+              <Pressable onPress={onPress} onLongPress={handleLongPress} delayLongPress={400}>
                 <OrderCardContent
                   order={order}
                   completedSteps={completedSteps}
@@ -326,7 +332,7 @@ function SwipeableOrderCard({
           </GestureDetector>
         </>
       ) : (
-        <Pressable onPress={onPress}>
+        <Pressable onPress={onPress} onLongPress={handleLongPress} delayLongPress={400}>
           <OrderCardContent
             order={order}
             completedSteps={completedSteps}
@@ -339,9 +345,73 @@ function SwipeableOrderCard({
           />
         </Pressable>
       )}
+
+      <Modal visible={showLongPressModal} transparent animationType="fade" onRequestClose={() => setShowLongPressModal(false)}>
+        <Pressable style={longPressStyles.overlay} onPress={() => setShowLongPressModal(false)}>
+          <Pressable style={longPressStyles.sheet} onPress={e => e.stopPropagation()}>
+            <ThemedText variant="label" style={longPressStyles.sheetTitle}>
+              {order.orderNumber}
+            </ThemedText>
+            <Pressable style={longPressStyles.action} onPress={() => { setShowLongPressModal(false); onPress(); }} testID="lp-open">
+              <Feather name="external-link" size={18} color={Colors.primary} />
+              <ThemedText variant="body">Öppna uppdrag</ThemedText>
+            </Pressable>
+            {nextStatus ? (
+              <Pressable style={longPressStyles.action} onPress={() => { setShowLongPressModal(false); onAdvance(order.id, nextStatus); }} testID="lp-advance">
+                <Feather name="play" size={18} color={Colors.success} />
+                <ThemedText variant="body">Framsteg → {getNextStatusLabel(order.status)}</ThemedText>
+              </Pressable>
+            ) : null}
+            <Pressable style={longPressStyles.action} onPress={() => { setShowLongPressModal(false); onDeviation(order.id); }} testID="lp-deviation">
+              <Feather name="alert-triangle" size={18} color={Colors.warning} />
+              <ThemedText variant="body">Rapportera avvikelse</ThemedText>
+            </Pressable>
+            <Pressable style={[longPressStyles.action, longPressStyles.cancelAction]} onPress={() => setShowLongPressModal(false)} testID="lp-cancel">
+              <ThemedText variant="body" color={Colors.textMuted}>Avbryt</ThemedText>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
+
+const longPressStyles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xl,
+    gap: 2,
+  },
+  sheetTitle: {
+    textAlign: 'center',
+    marginBottom: Spacing.sm,
+    color: Colors.textSecondary,
+    fontSize: 13,
+    letterSpacing: 0.5,
+  },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  cancelAction: {
+    justifyContent: 'center',
+    borderBottomWidth: 0,
+    marginTop: Spacing.xs,
+  },
+});
 
 function OrderCardContent({
   order,
@@ -392,7 +462,7 @@ function OrderCardContent({
 
   return (
     <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null]}>
-      <View style={[styles.statusStripe, { backgroundColor: getStatusBorderColor(order.status) }]} />
+      <View style={[styles.statusStripe, { backgroundColor: order.isOfflineOnly ? Colors.warning : getStatusBorderColor(order.status) }]} />
       {finished ? (
         <View style={styles.finishedCheckOverlay}>
           <View style={styles.finishedCheckCircle}>

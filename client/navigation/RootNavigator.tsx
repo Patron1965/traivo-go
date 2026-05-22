@@ -27,6 +27,7 @@ import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { AIAssistantScreen } from '../screens/AIAssistantScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { HeaderRightButtons } from '../components/HeaderRightButtons';
+import { OfflineIndicator } from '../components/OfflineIndicator';
 import { UrgentJobModal } from '../components/urgent/UrgentJobModal';
 import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
 import { VoiceFab } from '../components/VoiceFab';
@@ -104,6 +105,7 @@ export function RootNavigator() {
 
   return (
     <View style={{ flex: 1 }}>
+      <OfflineIndicator />
       <Stack.Navigator
         screenOptions={{
           ...screenOptions,

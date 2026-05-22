@@ -129,11 +129,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
+    paddingVertical: 8,
     paddingHorizontal: Spacing.md,
+    minHeight: 36,
   },
   text: {
-    fontSize: FontSize.xs,
+    fontSize: 14,
   },
   dotContainer: {
     flexDirection: 'row',
