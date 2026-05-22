@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { View, Pressable, Animated } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
-import { MaterialIcons } from '@expo/vector-icons';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
@@ -133,11 +133,18 @@ export function VoiceFab() {
             accessibilityLabel="Röstkommando"
             testID="button-voice-fab"
           >
-            <MaterialIcons
-              name={voice.voiceRecording ? 'stop' : 'mic'}
-              size={28}
-              color="#FFFFFF"
-            />
+            {voice.voiceRecording ? (
+              <Svg width={26} height={26} viewBox="0 0 24 24">
+                <Path d="M6 6h12v12H6z" fill="#FFFFFF" />
+              </Svg>
+            ) : (
+              <Svg width={26} height={26} viewBox="0 0 24 24">
+                <Path
+                  d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"
+                  fill="#FFFFFF"
+                />
+              </Svg>
+            )}
           </Pressable>
         </Animated.View>
       </View>

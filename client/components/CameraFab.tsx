@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import Svg, { Path, Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
@@ -30,6 +30,19 @@ function useCurrentRouteName(): string | undefined {
   return routeName;
 }
 
+function CameraIcon() {
+  return (
+    <Svg width={28} height={28} viewBox="0 0 24 24">
+      <Path
+        d="M9 2L7.17 4H4C2.9 4 2 4.9 2 6v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z"
+        fill="#FFFFFF"
+      />
+      <Circle cx="12" cy="12" r="3.5" fill={Colors.secondary} />
+      <Circle cx="12" cy="12" r="2" fill="#FFFFFF" />
+    </Svg>
+  );
+}
+
 export function CameraFab() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -49,17 +62,13 @@ export function CameraFab() {
   );
 
   const isOnHomeTab = routeName === 'HomeTab';
-  const isOnTab = !!routeName && TAB_ROUTES.has(routeName);
 
   if (!user || !isOnHomeTab || !nextOrder) return null;
 
   const bottomOffset = (insets.bottom || 0) + 80;
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.fab, { bottom: bottomOffset }]}
-    >
+    <View style={[styles.fab, { bottom: bottomOffset }]}>
       <Pressable
         style={styles.fabButton}
         onPress={() => navigate('CameraCapture', { orderId: nextOrder.id })}
@@ -67,7 +76,7 @@ export function CameraFab() {
         accessibilityLabel="Ta foto för aktuellt uppdrag"
         testID="button-camera-fab"
       >
-        <MaterialIcons name="photo-camera" size={28} color="#FFFFFF" />
+        <CameraIcon />
       </Pressable>
     </View>
   );
@@ -77,7 +86,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     left: Spacing.md,
-    zIndex: 100,
+    zIndex: 200,
   },
   fabButton: {
     width: 56,
