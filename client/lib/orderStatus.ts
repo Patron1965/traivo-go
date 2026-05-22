@@ -9,15 +9,6 @@ export const FIELD_DRIVER_SEQUENCE: OrderStatus[] = [
   'utford',
 ];
 
-export const DRIVER_STATUS_SEQUENCE: OrderStatus[] = [
-  'planned',
-  'dispatched',
-  'en_route',
-  'on_site',
-  'in_progress',
-  'completed',
-];
-
 export const TERMINAL_STATUSES: OrderStatus[] = [
   'utford',
   'completed',
@@ -28,50 +19,39 @@ export const TERMINAL_STATUSES: OrderStatus[] = [
 ];
 
 /**
- * Returns the next status for an order, handling both field-driver and
- * driver flows without ambiguity. Each status is mapped explicitly so
- * overlapping statuses (dispatched, en_route, in_progress) never get
- * routed through the wrong sequence.
+ * Returns the next status for an order's quick-advance flow.
  *
- * Field driver primary flow: planerad_resurs/planerad_las → dispatched →
- *   en_route → in_progress → utford
- * Driver flow:  planned → dispatched → en_route → on_site → in_progress
- *   → completed
+ * This utility is designed for the field-driver mobile flow (the primary
+ * Traivo GO use case):
+ *   planerad_resurs / planerad_las → dispatched → en_route → in_progress → utford
  *
- * For shared statuses (dispatched, en_route, in_progress), the field
- * driver path is used since it is the primary mobile app flow.
- * on_site is unique to the driver flow and maps unambiguously to in_progress.
+ * Additional handled cases:
+ *   - planned  → dispatched  (driver-initial state)
+ *   - on_site  → in_progress (driver-flow intermediate state)
+ *
+ * Terminal statuses (utford, completed, avslutad, etc.) return null.
+ * The server treats both 'utford' and 'completed' as the completed
+ * executionStatus, so this function's 'utford' return for in_progress
+ * is safe for all order types.
+ *
+ * Each status is handled explicitly to avoid ambiguity across overlapping
+ * field-driver and driver sequences.
  */
 export function getNextStatus(current: OrderStatus): OrderStatus | null {
   switch (current) {
-    // Field driver unique initial statuses
     case 'planerad_resurs':
     case 'planerad_las':
-      return 'dispatched';
-
-    // Driver-flow unique initial status
     case 'planned':
       return 'dispatched';
-
-    // Shared: same next status in both flows
     case 'dispatched':
       return 'en_route';
-
-    // Shared: field driver flow goes directly to in_progress (no on_site step)
     case 'en_route':
       return 'in_progress';
-
-    // Driver-flow unique: on_site → in_progress
     case 'on_site':
       return 'in_progress';
-
-    // Shared: field driver terminal is utford; driver terminal is completed.
-    // utford is correct for field driver orders (primary mobile flow).
     case 'in_progress':
     case 'paborjad':
       return 'utford';
-
-    // All terminal statuses and unknown statuses return null
     default:
       return null;
   }

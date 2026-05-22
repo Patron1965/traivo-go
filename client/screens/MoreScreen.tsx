@@ -401,7 +401,7 @@ const createMoreStyles = () => StyleSheet.create({
     paddingHorizontal: 6,
   },
   badgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_700Bold',
     lineHeight: 14,
   },

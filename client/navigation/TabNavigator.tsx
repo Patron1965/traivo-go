@@ -181,7 +181,7 @@ const createTabStyles = () => StyleSheet.create({
   },
   moreBadge: {
     backgroundColor: '#F97316',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     minWidth: 18,
     height: 18,
