@@ -25,7 +25,7 @@ function HeaderTitle() {
   return (
     <Image
       source={branding.logoUrl ? { uri: branding.logoUrl } : FALLBACK_LOGO}
-      style={{ width: 120, height: 32 }}
+      style={{ width: 160, height: 44 }}
       resizeMode="contain"
       defaultSource={FALLBACK_LOGO}
     />
@@ -170,11 +170,11 @@ const createTabStyles = () => StyleSheet.create({
     marginTop: 2,
   },
   tabIconWrap: {
-    width: 56,
-    height: 44,
+    width: 44,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: BorderRadius.round,
+    borderRadius: 14,
   },
   tabIconWrapActive: {
     backgroundColor: Colors.infoLight,

@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react'
 import { View, ScrollView, RefreshControl, Animated, Pressable } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
@@ -38,6 +39,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   const styles = useThemedStyles(createHomeStyles);
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
+  const insets = useSafeAreaInsets();
   const { user, isOnline } = useAuth();
 
   const { data: orders, isLoading: ordersLoading, refetch: refetchOrders } = useQuery<Order[]>({
@@ -396,7 +398,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
 
       {nextOrder ? (
         <Pressable
-          style={[styles.cameraFab, { bottom: tabBarHeight + 80 }]}
+          style={[styles.cameraFab, { bottom: insets.bottom + 20 }]}
           onPress={() => navigation.navigate('CameraCapture', { orderId: nextOrder.id })}
           accessibilityRole="button"
           accessibilityLabel="Ta foto för aktuellt uppdrag"
