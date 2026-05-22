@@ -2,8 +2,9 @@ import React, { useCallback, useMemo, useState, useRef, useEffect } from 'react'
 import { View, ScrollView, RefreshControl, Animated, Pressable } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import Svg, { Path, Circle } from 'react-native-svg';
 
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +25,9 @@ import { SyncStatusRow } from '../components/home/SyncStatusRow';
 import { TeamPartnerBanner } from '../components/home/TeamPartnerBanner';
 import { BreakSuggestionCard } from '../components/home/BreakSuggestionCard';
 import { TenMinWarningCard } from '../components/home/TenMinWarningCard';
+import { VoiceCommandOverlay } from '../components/home/VoiceCommandOverlay';
+import { CameraContextModal, type PhotoContext } from '../components/CameraContextModal';
+import { useVoiceCommands } from '../hooks/useVoiceCommands';
 import { createHomeStyles } from './HomeScreen.styles';
 import { useThemedStyles } from '../context/BrandingContext';
 import { formatWorkTime, computeBreakSuggestion } from './HomeScreen.utils';
@@ -106,6 +110,22 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
 
   const activeOrders = orders?.filter(o => o.status !== 'completed' && o.status !== 'utford' && o.status !== 'avslutad' && o.status !== 'cancelled') || [];
   const nextOrder = useMemo(() => activeOrders.find(o => !o.isLocked) || activeOrders[0], [activeOrders]);
+
+  const queryClient = useQueryClient();
+  const [cameraModalVisible, setCameraModalVisible] = useState(false);
+  const voice = useVoiceCommands({ navigation, activeOrders, isOnline, queryClient });
+
+  function handleContextSelect(ctx: PhotoContext) {
+    setCameraModalVisible(false);
+    if (!nextOrder) return;
+    if (ctx.type === 'documentation') {
+      navigation.navigate('CameraCapture', { orderId: nextOrder.id, contextType: 'documentation', contextLabel: 'Dokumentation' });
+    } else if (ctx.type === 'inspection') {
+      navigation.navigate('Inspection', { orderId: nextOrder.id, focusCategory: ctx.categoryKey, focusSlot: ctx.photoSlot, focusLabel: ctx.categoryLabel });
+    } else if (ctx.type === 'deviation') {
+      navigation.navigate('ReportDeviation', { orderId: nextOrder.id, prefilledCategory: ctx.categoryKey });
+    }
+  }
 
   useEffect(() => {
     const GEOFENCE_STATUSES = new Set(['dispatched', 'en_route']);
@@ -292,12 +312,38 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
               </View>
             </View>
           </View>
-          {user?.vehicleRegNo ? (
-            <View style={styles.vehicleBadge}>
-              <Feather name="truck" size={14} color={Colors.primary} />
-              <ThemedText variant="caption" color={Colors.primary}>{user.vehicleRegNo}</ThemedText>
+          <View style={styles.greetingRight}>
+            {user?.vehicleRegNo ? (
+              <View style={styles.vehicleBadge}>
+                <Feather name="truck" size={14} color={Colors.primary} />
+                <ThemedText variant="caption" color={Colors.primary}>{user.vehicleRegNo}</ThemedText>
+              </View>
+            ) : null}
+            <View style={styles.topActionButtons}>
+              <Pressable
+                style={[styles.topActionBtn, { backgroundColor: Colors.secondary }]}
+                onPress={() => setCameraModalVisible(true)}
+                accessibilityLabel="Foto"
+                testID="button-home-camera"
+              >
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M9 2L7.17 4H4C2.9 4 2 4.9 2 6v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9z" fill="#FFFFFF" />
+                  <Circle cx="12" cy="12" r="3.5" fill={Colors.secondary} />
+                  <Circle cx="12" cy="12" r="2" fill="#FFFFFF" />
+                </Svg>
+              </Pressable>
+              <Pressable
+                style={[styles.topActionBtn, { backgroundColor: Colors.primary }]}
+                onPress={voice.handleVoiceCommand}
+                accessibilityLabel="Röstkommando"
+                testID="button-home-voice"
+              >
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" fill="#FFFFFF" />
+                </Svg>
+              </Pressable>
             </View>
-          ) : null}
+          </View>
         </View>
 
         {/* Zone 1: Just nu */}
@@ -395,6 +441,32 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
         ) : null}
       </ScrollView>
 
+      <CameraContextModal
+        visible={cameraModalVisible}
+        onClose={() => setCameraModalVisible(false)}
+        onSelect={handleContextSelect}
+      />
+
+      <VoiceCommandOverlay
+        voiceRecording={voice.voiceRecording}
+        voiceProcessing={voice.voiceProcessing}
+        voiceFeedback={voice.voiceFeedback}
+        voiceOverlayVisible={voice.voiceOverlayVisible}
+        voiceTranscript={voice.voiceTranscript}
+        voiceError={voice.voiceError}
+        offlineQuickActions={voice.offlineQuickActions}
+        pulseAnim={voice.pulseAnim}
+        overlayPulseAnim={voice.overlayPulseAnim}
+        handleVoiceCommand={voice.handleVoiceCommand}
+        stopVoiceRecording={voice.stopVoiceRecording}
+        retryVoiceCommand={voice.retryVoiceCommand}
+        executeVoiceAction={voice.executeVoiceAction}
+        setVoiceOverlayVisible={voice.setVoiceOverlayVisible}
+        setVoiceError={voice.setVoiceError}
+        setOfflineQuickActions={voice.setOfflineQuickActions}
+        silenceTimerRef={voice.silenceTimerRef}
+        HELP_TEXT={voice.HELP_TEXT}
+      />
     </View>
   );
 }

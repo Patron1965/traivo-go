@@ -14,6 +14,7 @@ import { navigationRef, navigate, getRootState } from '../lib/navigation';
 import type { Order } from '../types';
 
 const ROUTE_BLOCKLIST = new Set<string>([
+  'HomeTab',
   'AIAssistant',
   'ReportDeviation',
   'MaterialLog',

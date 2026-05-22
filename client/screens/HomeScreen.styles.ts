@@ -89,6 +89,21 @@ export const createHomeStyles = () => StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.round,
   },
+  greetingRight: {
+    alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  topActionButtons: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  topActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   progressCard: {
     backgroundColor: Colors.surface,
   },
