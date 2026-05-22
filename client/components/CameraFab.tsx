@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
@@ -67,7 +67,7 @@ export function CameraFab() {
         accessibilityLabel="Ta foto för aktuellt uppdrag"
         testID="button-camera-fab"
       >
-        <Feather name="camera" size={24} color="#FFFFFF" />
+        <MaterialIcons name="photo-camera" size={28} color="#FFFFFF" />
       </Pressable>
     </View>
   );
@@ -80,13 +80,12 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   fabButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: Colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.9,
     ...Shadows.md,
   },
 });

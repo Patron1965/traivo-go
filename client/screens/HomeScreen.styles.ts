@@ -519,13 +519,12 @@ export const createHomeStyles = () => StyleSheet.create({
     zIndex: 100,
   },
   voiceFabButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.85,
     ...Shadows.md,
   },
   voiceFabButtonActive: {

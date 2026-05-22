@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { View, Pressable, Animated } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQuery } from '@tanstack/react-query';
-import { Feather } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
@@ -133,10 +133,10 @@ export function VoiceFab() {
             accessibilityLabel="Röstkommando"
             testID="button-voice-fab"
           >
-            <Feather
-              name={voice.voiceRecording ? 'square' : 'mic'}
-              size={22}
-              color={Colors.textInverse}
+            <MaterialIcons
+              name={voice.voiceRecording ? 'stop' : 'mic'}
+              size={28}
+              color="#FFFFFF"
             />
           </Pressable>
         </Animated.View>
