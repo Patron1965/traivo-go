@@ -35,7 +35,7 @@ export const createHomeStyles = () => StyleSheet.create({
   },
   sectionLabel: {
     fontFamily: 'Inter_700Bold',
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 1,
     textTransform: 'uppercase',
     marginBottom: 2,
@@ -77,7 +77,7 @@ export const createHomeStyles = () => StyleSheet.create({
     backgroundColor: '#DC2626',
   },
   onlineLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
   },
   vehicleBadge: {
@@ -298,7 +298,7 @@ export const createHomeStyles = () => StyleSheet.create({
     borderRadius: 3,
   },
   progressSmText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     minWidth: 24,
   },
@@ -329,7 +329,7 @@ export const createHomeStyles = () => StyleSheet.create({
     borderRadius: 4,
   },
   execCodeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
   },
   statusColumn: {
@@ -354,7 +354,7 @@ export const createHomeStyles = () => StyleSheet.create({
     borderRadius: BorderRadius.sm,
   },
   travelText: {
-    fontSize: 10,
+    fontSize: 12,
   },
   badgeRow: {
     flexDirection: 'row',
