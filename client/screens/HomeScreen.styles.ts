@@ -661,18 +661,6 @@ export const createHomeStyles = () => StyleSheet.create({
     height: 8,
     borderRadius: 4,
   },
-  cameraFab: {
-    position: 'absolute',
-    left: Spacing.lg,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Colors.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 101,
-    ...Shadows.md,
-  },
   geofenceBanner: {
     flexDirection: 'row',
     alignItems: 'center',

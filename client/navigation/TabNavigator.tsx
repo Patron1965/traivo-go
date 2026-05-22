@@ -35,8 +35,9 @@ function HeaderTitle() {
 function TabIcon({ name, color, focused }: { name: string; color: string; focused: boolean }) {
   const styles = useThemedStyles(createTabStyles);
   return (
-    <View style={[styles.tabIconWrap, focused ? styles.tabIconWrapActive : null]}>
+    <View style={styles.tabIconWrap}>
       <Feather name={name as any} size={24} color={color} />
+      {focused ? <View style={styles.tabIconDot} /> : null}
     </View>
   );
 }
@@ -171,13 +172,15 @@ const createTabStyles = () => StyleSheet.create({
   },
   tabIconWrap: {
     width: 44,
-    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
+    gap: 3,
   },
-  tabIconWrapActive: {
-    backgroundColor: Colors.infoLight,
+  tabIconDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
   },
   moreBadge: {
     backgroundColor: '#F97316',

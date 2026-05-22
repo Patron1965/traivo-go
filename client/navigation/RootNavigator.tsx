@@ -31,6 +31,7 @@ import { OfflineIndicator } from '../components/OfflineIndicator';
 import { UrgentJobModal } from '../components/urgent/UrgentJobModal';
 import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
 import { VoiceFab } from '../components/VoiceFab';
+import { CameraFab } from '../components/CameraFab';
 import { useUrgentJobSocket } from '../hooks/useUrgentJobSocket';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
@@ -247,6 +248,7 @@ export function RootNavigator() {
       </Stack.Navigator>
       <UrgentJobBanner />
       <UrgentJobModal />
+      <CameraFab />
       <VoiceFab />
     </View>
   );
