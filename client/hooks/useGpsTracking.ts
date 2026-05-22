@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
+import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
 import type { GpsPosition } from '../types';
 
 const GPS_INTERVAL_MOVING = 15000;
@@ -12,9 +13,55 @@ const POSITION_BUFFER_KEY = '@gps_position_buffer';
 const MAX_BUFFER_SIZE = 100;
 const MAX_SEND_RETRIES = 2;
 const RETRY_DELAY_MS = 3000;
+const GEOFENCE_RADIUS_METERS = 100;
 
 type TrackingStatus = 'idle' | 'traveling' | 'on_site' | 'offline';
 type Listener = (state: GpsState) => void;
+type GeofenceCallback = (orderId: string, address: string) => void;
+
+function haversineDistanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const φ1 = (lat1 * Math.PI) / 180;
+  const φ2 = (lat2 * Math.PI) / 180;
+  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+  const a = Math.sin(Δφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export interface NextOrderGeofence {
+  orderId: string;
+  lat: number;
+  lng: number;
+  address: string;
+}
+
+let geofenceListeners: GeofenceCallback[] = [];
+let globalNextOrderGeofence: NextOrderGeofence | null = null;
+let geofenceTriggeredOrderId: string | null = null;
+
+export function subscribeGeofenceArrival(cb: GeofenceCallback): () => void {
+  geofenceListeners.push(cb);
+  return () => {
+    geofenceListeners = geofenceListeners.filter(l => l !== cb);
+  };
+}
+
+function checkGeofenceArrival(position: GpsPosition) {
+  if (!globalNextOrderGeofence) return;
+  const { orderId, lat, lng, address } = globalNextOrderGeofence;
+  if (geofenceTriggeredOrderId === orderId) return;
+  const dist = haversineDistanceMeters(position.latitude, position.longitude, lat, lng);
+  if (dist <= GEOFENCE_RADIUS_METERS) {
+    geofenceTriggeredOrderId = orderId;
+    if (Platform.OS !== 'web') {
+      triggerNotification(NotificationFeedbackType.Success).catch(() => {});
+    }
+    for (const cb of geofenceListeners) {
+      try { cb(orderId, address); } catch {}
+    }
+  }
+}
 
 interface GpsState {
   isTracking: boolean;
@@ -198,6 +245,7 @@ async function startTrackingGlobal() {
       const p = await getCurrentPositionGlobal();
       if (p) {
         sendPositionGlobal(p);
+        checkGeofenceArrival(p);
         const isMoving = (p.speed || 0) > SPEED_THRESHOLD;
         const desiredInterval = isMoving ? GPS_INTERVAL_MOVING : GPS_INTERVAL_IDLE;
         if (desiredInterval !== currentInterval) {
@@ -263,6 +311,16 @@ export function useGpsTracking() {
   const setCurrentOrderId = useCallback((orderId: string | null) => {
     globalCurrentOrderId = orderId;
   }, []);
+  const setNextOrderGeofence = useCallback((geofence: NextOrderGeofence | null) => {
+    if (!geofence) {
+      globalNextOrderGeofence = null;
+      return;
+    }
+    if (globalNextOrderGeofence?.orderId !== geofence.orderId) {
+      geofenceTriggeredOrderId = null;
+    }
+    globalNextOrderGeofence = geofence;
+  }, []);
 
   return {
     isTracking: state.isTracking,
@@ -275,5 +333,6 @@ export function useGpsTracking() {
     getCurrentPosition,
     updateTrackingStatus,
     setCurrentOrderId,
+    setNextOrderGeofence,
   };
 }

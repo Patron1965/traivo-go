@@ -36,6 +36,14 @@ const OFFLINE_KEYWORDS: Record<string, { action: string; displayMessage: string 
   'ordrar': { action: 'navigate_orders', displayMessage: 'Visar dina uppdrag.' },
   'ring': { action: 'call_customer', displayMessage: 'Ringer kunden.' },
   'navigera': { action: 'navigate_to', displayMessage: 'Öppnar navigation.' },
+  'foto': { action: 'open_camera', displayMessage: 'Öppnar kameran.' },
+  'kamera': { action: 'open_camera', displayMessage: 'Öppnar kameran.' },
+  'ring kontor': { action: 'call_office', displayMessage: 'Ringer kontoret.' },
+  'ångra': { action: 'undo_last', displayMessage: 'Ångrar senaste åtgärd.' },
+  'material': { action: 'open_material', displayMessage: 'Öppnar materiallogg.' },
+  'inspektion': { action: 'open_inspection', displayMessage: 'Öppnar inspektion.' },
+  'synka': { action: 'force_sync', displayMessage: 'Synkar data med servern.' },
+  'position': { action: 'share_location', displayMessage: 'Delar din position.' },
 };
 
 function matchOfflineKeyword(text: string): { action: string; displayMessage: string } | null {
@@ -221,6 +229,85 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
         const msg = 'Rast startad. Vila dig!';
         showVoiceFeedback(msg);
         speakConfirmation(msg);
+        break;
+      }
+      case 'open_camera': {
+        const camOrder = activeOrders.find(o => o.status === 'in_progress' || o.status === 'on_site' || o.status === 'dispatched') || activeOrders[0];
+        if (camOrder) {
+          navigation.navigate('CameraCapture', { orderId: camOrder.id });
+        } else {
+          const msg = 'Inget aktivt uppdrag att fotografera.';
+          showVoiceFeedback(msg);
+          speakConfirmation(msg);
+        }
+        break;
+      }
+      case 'call_office': {
+        Linking.openURL('tel:+46000000000').catch(() => {});
+        break;
+      }
+      case 'undo_last': {
+        const msg = 'Ångra är inte tillgängligt just nu.';
+        showVoiceFeedback(msg);
+        speakConfirmation(msg);
+        break;
+      }
+      case 'open_material': {
+        const matOrder = activeOrders.find(o => o.status === 'in_progress' || o.status === 'on_site') || activeOrders[0];
+        if (matOrder) {
+          navigation.navigate('MaterialLog', { orderId: matOrder.id });
+        } else {
+          const msg = 'Inget aktivt uppdrag för materiallogg.';
+          showVoiceFeedback(msg);
+          speakConfirmation(msg);
+        }
+        break;
+      }
+      case 'open_inspection': {
+        const inspOrder = activeOrders.find(o => o.status === 'in_progress' || o.status === 'on_site') || activeOrders[0];
+        if (inspOrder) {
+          navigation.navigate('Inspection', { orderId: inspOrder.id });
+        } else {
+          const msg = 'Inget aktivt uppdrag för inspektion.';
+          showVoiceFeedback(msg);
+          speakConfirmation(msg);
+        }
+        break;
+      }
+      case 'force_sync': {
+        apiRequest('POST', '/api/mobile/sync', {})
+          .then(() => {
+            queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
+            const msg = 'Synkronisering klar.';
+            showVoiceFeedback(msg);
+            speakConfirmation(msg);
+          })
+          .catch(() => {
+            const msg = 'Synkronisering misslyckades.';
+            showVoiceFeedback(msg);
+            speakConfirmation(msg);
+          });
+        break;
+      }
+      case 'share_location': {
+        if (Platform.OS !== 'web') {
+          import('expo-location').then(async (Location) => {
+            try {
+              const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+              const url = `https://maps.google.com/?q=${loc.coords.latitude},${loc.coords.longitude}`;
+              Linking.openURL(url).catch(() => {});
+            } catch {
+              const msg = 'Kunde inte hämta position.';
+              showVoiceFeedback(msg);
+              speakConfirmation(msg);
+            }
+          }).catch(() => {});
+        } else {
+          navigator.geolocation?.getCurrentPosition((pos) => {
+            const url = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+            Linking.openURL(url).catch(() => {});
+          });
+        }
         break;
       }
       case 'navigate_statistics':

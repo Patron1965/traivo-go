@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Image,
+  Modal,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBranding, useThemeColors, useThemedStyles } from '../context/BrandingContext';
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
+import { apiRequest } from '../lib/query-client';
 
 const FALLBACK_LOGO = require('../../assets/traivo-logo.png');
 
@@ -40,6 +42,11 @@ export function LoginScreen() {
   const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [backendDown, setBackendDown] = useState(false);
 
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricTriggering, setBiometricTriggering] = useState(false);
+  const [showBiometricPrompt, setShowBiometricPrompt] = useState(false);
+  const pendingPinRef = useRef<string>('');
+
   function startRateLimitCooldown(seconds = 60) {
     setRateLimited(true);
     setRateLimitSecondsLeft(seconds);
@@ -63,11 +70,99 @@ export function LoginScreen() {
     apiRequest('GET', '/api/health').catch(() => {
       if (!cancelled) setBackendDown(true);
     });
+
+    if (Platform.OS !== 'web') {
+      (async () => {
+        try {
+          const LocalAuthentication = await import('expo-local-authentication');
+          const SecureStore = await import('expo-secure-store');
+          const hasHardware = await LocalAuthentication.hasHardwareAsync();
+          const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+          if (!hasHardware || !isEnrolled) return;
+          setBiometricAvailable(true);
+          const savedPin = await SecureStore.getItemAsync('saved_pin');
+          if (!savedPin || cancelled) return;
+          setBiometricTriggering(true);
+          const result = await LocalAuthentication.authenticateAsync({
+            promptMessage: 'Logga in med biometri',
+            cancelLabel: 'Avbryt',
+            fallbackLabel: 'Använd PIN',
+          });
+          if (cancelled) return;
+          if (result.success) {
+            try {
+              await login('', '', savedPin);
+            } catch {
+              setBiometricTriggering(false);
+            }
+          } else {
+            setBiometricTriggering(false);
+          }
+        } catch {
+          setBiometricTriggering(false);
+        }
+      })();
+    }
+
     return () => {
       cancelled = true;
       if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
     };
   }, []);
+
+  async function triggerBiometricLogin() {
+    if (Platform.OS === 'web') return;
+    setBiometricTriggering(true);
+    try {
+      const LocalAuthentication = await import('expo-local-authentication');
+      const SecureStore = await import('expo-secure-store');
+      const savedPin = await SecureStore.getItemAsync('saved_pin');
+      if (!savedPin) {
+        setBiometricTriggering(false);
+        setError('Ingen sparad PIN. Logga in med PIN-kod.');
+        return;
+      }
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: 'Logga in med biometri',
+        cancelLabel: 'Avbryt',
+        fallbackLabel: 'Använd PIN',
+      });
+      if (result.success) {
+        await login('', '', savedPin);
+      } else {
+        setBiometricTriggering(false);
+      }
+    } catch {
+      setBiometricTriggering(false);
+      setError('Biometrisk inloggning misslyckades.');
+    }
+  }
+
+  async function confirmEnableBiometric() {
+    setShowBiometricPrompt(false);
+    try {
+      const SecureStore = await import('expo-secure-store');
+      await SecureStore.setItemAsync('saved_pin', pendingPinRef.current);
+    } catch {}
+    try {
+      await login('', '', pendingPinRef.current);
+    } catch (e: any) {
+      setError(e?.message || 'Inloggningen misslyckades.');
+      setIsLoading(false);
+    }
+  }
+
+  async function declineBiometric() {
+    setShowBiometricPrompt(false);
+    setIsLoading(true);
+    try {
+      await login('', '', pendingPinRef.current);
+    } catch (e: any) {
+      setError(e?.message || 'Inloggningen misslyckades.');
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   async function handleLogin() {
     if (mode === 'pin') {
@@ -93,7 +188,17 @@ export function LoginScreen() {
     setIsLoading(true);
     setError('');
     try {
-      if (mode === 'pin') {
+      if (mode === 'pin' && biometricAvailable && Platform.OS !== 'web') {
+        const SecureStore = await import('expo-secure-store');
+        const alreadySaved = await SecureStore.getItemAsync('saved_pin');
+        if (!alreadySaved) {
+          pendingPinRef.current = pin.trim();
+          setIsLoading(false);
+          setShowBiometricPrompt(true);
+          return;
+        }
+        await login('', '', pin.trim());
+      } else if (mode === 'pin') {
         await login('', '', pin.trim());
       } else if (mode === 'email_pin') {
         await login('', '', pin.trim(), email.trim());
@@ -339,6 +444,26 @@ export function LoginScreen() {
               </>
             )}
           </Pressable>
+
+          {biometricAvailable && mode === 'pin' && !biometricTriggering ? (
+            <Pressable
+              style={styles.biometricButton}
+              onPress={triggerBiometricLogin}
+              testID="button-biometric"
+            >
+              <Feather name="cpu" size={20} color="rgba(255,255,255,0.8)" />
+              <ThemedText variant="body" color="rgba(255,255,255,0.8)">
+                Logga in med Face ID / fingeravtryck
+              </ThemedText>
+            </Pressable>
+          ) : biometricTriggering ? (
+            <View style={styles.biometricButton}>
+              <ActivityIndicator size="small" color="rgba(255,255,255,0.8)" />
+              <ThemedText variant="body" color="rgba(255,255,255,0.8)">
+                Väntar på biometri...
+              </ThemedText>
+            </View>
+          ) : null}
         </View>
 
         <ThemedText
@@ -349,6 +474,46 @@ export function LoginScreen() {
           {branding.companyName} GO v2.0
         </ThemedText>
       </KeyboardAvoidingView>
+
+      <Modal
+        visible={showBiometricPrompt}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowBiometricPrompt(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconCircle}>
+              <Feather name="cpu" size={32} color={Colors.primary} />
+            </View>
+            <ThemedText variant="subheading" style={styles.modalTitle}>
+              Aktivera biometrisk inloggning?
+            </ThemedText>
+            <ThemedText variant="caption" color={Colors.textMuted} style={styles.modalBody}>
+              Logga in snabbare nästa gång med Face ID eller fingeravtryck — perfekt när du har handskar.
+            </ThemedText>
+            <Pressable
+              style={styles.modalConfirmBtn}
+              onPress={confirmEnableBiometric}
+              testID="button-enable-biometric"
+            >
+              <Feather name="check" size={18} color={Colors.textInverse} />
+              <ThemedText variant="body" color={Colors.textInverse} style={{ fontFamily: 'Inter_600SemiBold' }}>
+                Ja, aktivera
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              style={styles.modalDeclineBtn}
+              onPress={declineBiometric}
+              testID="button-decline-biometric"
+            >
+              <ThemedText variant="caption" color={Colors.textMuted}>
+                Inte nu
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </LinearGradient>
   );
 }
@@ -469,5 +634,62 @@ const createLoginStyles = () => StyleSheet.create({
   version: {
     textAlign: 'center',
     marginTop: Spacing.xxxl,
+  },
+  biometricButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.xxl,
+  },
+  modalCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xxl,
+    alignItems: 'center',
+    gap: Spacing.md,
+    width: '100%',
+  },
+  modalIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.infoLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  modalTitle: {
+    textAlign: 'center',
+  },
+  modalBody: {
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  modalConfirmBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: BorderRadius.lg,
+    height: 52,
+    width: '100%',
+    marginTop: Spacing.sm,
+  },
+  modalDeclineBtn: {
+    paddingVertical: Spacing.sm,
+    alignItems: 'center',
   },
 });

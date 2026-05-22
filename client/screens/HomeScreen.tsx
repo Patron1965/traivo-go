@@ -10,7 +10,7 @@ import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing } from '../constants/theme';
 import { apiRequest } from '../lib/query-client';
 import { fetchDrivingDistance } from '../lib/travel-time';
-import { useGpsTracking } from '../hooks/useGpsTracking';
+import { useGpsTracking, subscribeGeofenceArrival } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
 import { useOfflinePendingCount } from '../hooks/useOfflineSync';
 import { useDisruptionMonitor } from '../hooks/useDisruptionMonitor';
@@ -58,7 +58,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     refetchInterval: 60000,
   });
 
-  const { currentPosition } = useGpsTracking();
+  const { currentPosition, setNextOrderGeofence } = useGpsTracking();
   const { partner } = useTeam();
   const pendingCount = useOfflinePendingCount();
   useDisruptionMonitor();
@@ -70,6 +70,33 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   });
   const isDegraded = integrationsHealth?.status === 'degraded' ||
     integrationsHealth?.integrations?.some(i => i.critical && i.status !== 'ok' && i.status !== 'healthy');
+
+  const [geofenceArrival, setGeofenceArrival] = useState<{ orderId: string; address: string } | null>(null);
+
+  useEffect(() => {
+    return subscribeGeofenceArrival((orderId, address) => {
+      setGeofenceArrival({ orderId, address });
+    });
+  }, []);
+
+  useEffect(() => {
+    const ACTIVE_STATUSES = new Set(['dispatched', 'en_route', 'on_site', 'in_progress', 'paborjad', 'planerad_resurs', 'planerad_las']);
+    if (
+      nextOrder &&
+      nextOrder.latitude != null &&
+      nextOrder.longitude != null &&
+      ACTIVE_STATUSES.has(nextOrder.status)
+    ) {
+      setNextOrderGeofence({
+        orderId: nextOrder.id,
+        lat: nextOrder.latitude,
+        lng: nextOrder.longitude,
+        address: nextOrder.address || nextOrder.customerName || '',
+      });
+    } else {
+      setNextOrderGeofence(null);
+    }
+  }, [nextOrder?.id, nextOrder?.status, nextOrder?.latitude, nextOrder?.longitude, setNextOrderGeofence]);
 
   const [slaBannerOrder, setSlaBannerOrder] = useState<{ orderId: string; orderNumber?: string } | null>(null);
   const { addHandler } = useWebSocket(user?.resourceId, user?.teamId);
@@ -192,6 +219,26 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
           <ThemedText variant="caption" color="#fff" style={{ flex: 1 }}>
             Anslutningen till Traivo One är begränsad — viss data kan vara försenad.
           </ThemedText>
+        </View>
+      ) : null}
+      {geofenceArrival ? (
+        <View style={styles.geofenceBanner} testID="banner-geofence">
+          <Feather name="map-pin" size={16} color="#fff" />
+          <ThemedText variant="caption" color="#fff" style={styles.geofenceBannerText}>
+            Du är framme vid {geofenceArrival.address || 'destinationen'}! Vill du markera som "På plats"?
+          </ThemedText>
+          <Pressable
+            onPress={() => {
+              if (nextOrder) navigation.navigate('OrderDetail', { orderId: geofenceArrival.orderId });
+              setGeofenceArrival(null);
+            }}
+            testID="button-geofence-go"
+          >
+            <Feather name="arrow-right" size={18} color="#fff" />
+          </Pressable>
+          <Pressable onPress={() => setGeofenceArrival(null)} testID="button-geofence-dismiss">
+            <Feather name="x" size={16} color="rgba(255,255,255,0.7)" />
+          </Pressable>
         </View>
       ) : null}
       {slaBannerOrder ? (
@@ -346,6 +393,18 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
           </View>
         ) : null}
       </ScrollView>
+
+      {nextOrder ? (
+        <Pressable
+          style={[styles.cameraFab, { bottom: tabBarHeight + 80 }]}
+          onPress={() => navigation.navigate('CameraCapture', { orderId: nextOrder.id })}
+          accessibilityRole="button"
+          accessibilityLabel="Ta foto för aktuellt uppdrag"
+          testID="button-camera-fab"
+        >
+          <Feather name="camera" size={24} color="#fff" />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
