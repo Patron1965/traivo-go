@@ -372,18 +372,19 @@ const createMoreStyles = () => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: Spacing.md,
+    paddingVertical: 16,
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
+    minHeight: 56,
   },
   rowBorder: {
     borderTopWidth: 1,
     borderTopColor: Colors.divider,
   },
   iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 48,
+    height: 48,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },

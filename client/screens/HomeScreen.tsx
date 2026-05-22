@@ -265,6 +265,34 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
               ordersLoading={ordersLoading}
               activeOrdersLength={activeOrders.length}
             />
+            {nextOrder ? (
+              <View style={styles.quickActions}>
+                <Pressable
+                  style={[styles.quickActionButton, { backgroundColor: Colors.infoLight }]}
+                  onPress={() => navigation.navigate('CameraCapture', { orderId: nextOrder.id })}
+                  testID="button-quick-camera"
+                >
+                  <Feather name="camera" size={22} color={Colors.primary} />
+                  <ThemedText variant="caption" color={Colors.primary} style={{ marginTop: 4 }}>Foto</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[styles.quickActionButton, { backgroundColor: Colors.warningLight }]}
+                  onPress={() => navigation.navigate('ReportDeviation', { orderId: nextOrder.id })}
+                  testID="button-quick-deviation"
+                >
+                  <Feather name="alert-triangle" size={22} color={Colors.warning} />
+                  <ThemedText variant="caption" color={Colors.warning} style={{ marginTop: 4 }}>Avvikelse</ThemedText>
+                </Pressable>
+                <Pressable
+                  style={[styles.quickActionButton, { backgroundColor: Colors.successLight }]}
+                  onPress={() => navigation.navigate('Signature', { orderId: nextOrder.id })}
+                  testID="button-quick-signature"
+                >
+                  <Feather name="edit-3" size={22} color={Colors.success} />
+                  <ThemedText variant="caption" color={Colors.success} style={{ marginTop: 4 }}>Signatur</ThemedText>
+                </Pressable>
+              </View>
+            ) : null}
             <WorkTimeCard timeSummary={timeSummary} formatWorkTime={formatWorkTime} />
             <TenMinWarningCard
               tenMinWarning={tenMinWarning}

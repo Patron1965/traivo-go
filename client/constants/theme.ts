@@ -43,8 +43,8 @@ export const Colors = {
   get accent() { return _brandStore.accent; },
   get accentLight() { return _brandStore.accentLight; },
 
-  success: '#4A9B9B',
-  successLight: '#B3E8E8',
+  success: '#2F855A',
+  successLight: '#C6F6D5',
   warning: '#E6A817',
   warningLight: '#FADE8B',
   danger: '#C0392B',
@@ -52,15 +52,15 @@ export const Colors = {
   info: '#2A6496',
   infoLight: '#A8CDE8',
 
-  background: '#E8F4F8',
+  background: '#F7FAFC',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   card: '#FFFFFF',
-  cardElevated: '#F0F7FA',
+  cardElevated: '#F7FAFC',
 
-  text: '#2C3E50',
-  textSecondary: '#6B7C8C',
-  textMuted: '#A0B0BC',
+  text: '#1A202C',
+  textSecondary: '#4A5568',
+  textMuted: '#718096',
   textInverse: '#FFFFFF',
 
   border: '#C5D5DC',
@@ -102,14 +102,14 @@ export const Spacing = {
 };
 
 export const FontSize = {
-  xs: 10,
-  sm: 12,
-  md: 14,
-  lg: 16,
-  xl: 18,
-  xxl: 22,
-  xxxl: 28,
-  title: 34,
+  xs: 12,
+  sm: 14,
+  md: 16,
+  lg: 18,
+  xl: 20,
+  xxl: 24,
+  xxxl: 30,
+  title: 36,
 };
 
 export const BorderRadius = {

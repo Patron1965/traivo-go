@@ -21,7 +21,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.borderLight,
   },
   elevated: {
