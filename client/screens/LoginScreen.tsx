@@ -140,14 +140,13 @@ export function LoginScreen() {
 
   async function confirmEnableBiometric() {
     setShowBiometricPrompt(false);
-    try {
-      const SecureStore = await import('expo-secure-store');
-      await SecureStore.setItemAsync('saved_pin', pendingPinRef.current);
-    } catch {}
+    setIsLoading(true);
     try {
       await login('', '', pendingPinRef.current);
+      const SecureStore = await import('expo-secure-store');
+      await SecureStore.setItemAsync('saved_pin', pendingPinRef.current);
     } catch (e: any) {
-      setError(e?.message || 'Inloggningen misslyckades.');
+      setError(e?.message || 'Inloggningen misslyckades. Kontrollera PIN-koden och försök igen.');
       setIsLoading(false);
     }
   }

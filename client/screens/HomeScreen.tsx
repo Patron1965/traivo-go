@@ -79,25 +79,6 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     });
   }, []);
 
-  useEffect(() => {
-    const ACTIVE_STATUSES = new Set(['dispatched', 'en_route', 'on_site', 'in_progress', 'paborjad', 'planerad_resurs', 'planerad_las']);
-    if (
-      nextOrder &&
-      nextOrder.latitude != null &&
-      nextOrder.longitude != null &&
-      ACTIVE_STATUSES.has(nextOrder.status)
-    ) {
-      setNextOrderGeofence({
-        orderId: nextOrder.id,
-        lat: nextOrder.latitude,
-        lng: nextOrder.longitude,
-        address: nextOrder.address || nextOrder.customerName || '',
-      });
-    } else {
-      setNextOrderGeofence(null);
-    }
-  }, [nextOrder?.id, nextOrder?.status, nextOrder?.latitude, nextOrder?.longitude, setNextOrderGeofence]);
-
   const [slaBannerOrder, setSlaBannerOrder] = useState<{ orderId: string; orderNumber?: string } | null>(null);
   const { addHandler } = useWebSocket(user?.resourceId, user?.teamId);
   useEffect(() => {
@@ -124,6 +105,25 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
 
   const activeOrders = orders?.filter(o => o.status !== 'completed' && o.status !== 'utford' && o.status !== 'avslutad' && o.status !== 'cancelled') || [];
   const nextOrder = useMemo(() => activeOrders.find(o => !o.isLocked) || activeOrders[0], [activeOrders]);
+
+  useEffect(() => {
+    const GEOFENCE_STATUSES = new Set(['dispatched', 'en_route']);
+    if (
+      nextOrder &&
+      nextOrder.latitude != null &&
+      nextOrder.longitude != null &&
+      GEOFENCE_STATUSES.has(nextOrder.status)
+    ) {
+      setNextOrderGeofence({
+        orderId: nextOrder.id,
+        lat: nextOrder.latitude,
+        lng: nextOrder.longitude,
+        address: nextOrder.address || nextOrder.customerName || '',
+      });
+    } else {
+      setNextOrderGeofence(null);
+    }
+  }, [nextOrder?.id, nextOrder?.status, nextOrder?.latitude, nextOrder?.longitude, setNextOrderGeofence]);
 
   const { data: nextOrderDistance } = useQuery({
     queryKey: ['/api/mobile/distance', currentPosition?.latitude, currentPosition?.longitude, nextOrder?.latitude, nextOrder?.longitude],
