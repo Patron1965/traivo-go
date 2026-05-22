@@ -111,8 +111,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <Switch
             value={settings.gpsTracking}
             onValueChange={handleGpsToggle}
-            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-            thumbColor={settings.gpsTracking ? Colors.primary : Colors.textMuted}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
             testID="switch-gps"
           />
         </View>
@@ -137,8 +137,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <Switch
             value={settings.notifications}
             onValueChange={(v) => handleToggle('notifications', 'pushEnabled', v)}
-            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-            thumbColor={settings.notifications ? Colors.primary : Colors.textMuted}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
             testID="switch-notifications"
           />
         </View>
@@ -182,8 +182,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <Switch
             value={settings.hapticFeedback}
             onValueChange={(v) => handleToggle('hapticFeedback', 'hapticFeedback', v)}
-            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-            thumbColor={settings.hapticFeedback ? Colors.primary : Colors.textMuted}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
             testID="switch-haptic"
           />
         </View>
@@ -282,8 +282,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
           <Switch
             value={settings.offlineMode}
             onValueChange={(v) => handleToggle('offlineMode', null, v)}
-            trackColor={{ false: Colors.border, true: Colors.primaryLight }}
-            thumbColor={settings.offlineMode ? Colors.primary : Colors.textMuted}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
             testID="switch-offline"
           />
         </View>
