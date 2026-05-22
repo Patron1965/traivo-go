@@ -103,12 +103,17 @@ function ConfidenceBadge({ confidence }: { confidence: number }) {
 
 export function ReportDeviationScreen({ route, navigation }: any) {
   const styles = useThemedStyles(createReportDeviationStyles);
-  const { orderId } = route.params;
+  const { orderId, prefilledCategory } = route.params as {
+    orderId: string | number;
+    prefilledCategory?: DeviationCategory;
+  };
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
-  const [category, setCategory] = useState<DeviationCategory | null>(null);
+  const [category, setCategory] = useState<DeviationCategory | null>(
+    prefilledCategory ?? null
+  );
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState<Severity | null>(null);
   const [photoUri, setPhotoUri] = useState<string | null>(null);

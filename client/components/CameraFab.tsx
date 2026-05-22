@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { navigationRef, navigate, getRootState } from '../lib/navigation';
 import { Colors, Shadows, Spacing } from '../constants/theme';
+import { CameraContextModal, type PhotoContext } from './CameraContextModal';
 import type { Order } from '../types';
 
 const TAB_ROUTES = new Set<string>(['HomeTab', 'OrdersTab', 'MapTab', 'TeamTab', 'MoreTab']);
@@ -47,6 +48,7 @@ export function CameraFab() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const routeName = useCurrentRouteName();
+  const [modalVisible, setModalVisible] = useState(false);
 
   const { data: orders } = useQuery<Order[]>({
     queryKey: ['/api/mobile/my-orders'],
@@ -67,18 +69,51 @@ export function CameraFab() {
 
   const bottomOffset = (insets.bottom || 0) + 80;
 
+  function handleContextSelect(ctx: PhotoContext) {
+    setModalVisible(false);
+    if (!nextOrder) return;
+
+    if (ctx.type === 'documentation') {
+      navigate('CameraCapture', {
+        orderId: nextOrder.id,
+        contextType: 'documentation',
+        contextLabel: 'Dokumentation',
+      });
+    } else if (ctx.type === 'inspection') {
+      navigate('Inspection', {
+        orderId: nextOrder.id,
+        focusCategory: ctx.categoryKey,
+        focusSlot: ctx.photoSlot,
+        focusLabel: ctx.categoryLabel,
+      });
+    } else if (ctx.type === 'deviation') {
+      navigate('ReportDeviation', {
+        orderId: nextOrder.id,
+        prefilledCategory: ctx.categoryKey,
+      });
+    }
+  }
+
   return (
-    <View style={[styles.fab, { bottom: bottomOffset }]}>
-      <Pressable
-        style={styles.fabButton}
-        onPress={() => navigate('CameraCapture', { orderId: nextOrder.id })}
-        accessibilityRole="button"
-        accessibilityLabel="Ta foto för aktuellt uppdrag"
-        testID="button-camera-fab"
-      >
-        <CameraIcon />
-      </Pressable>
-    </View>
+    <>
+      <View style={[styles.fab, { bottom: bottomOffset }]}>
+        <Pressable
+          style={styles.fabButton}
+          onPress={() => setModalVisible(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Ta foto för aktuellt uppdrag"
+          testID="button-camera-fab"
+        >
+          <CameraIcon />
+        </Pressable>
+      </View>
+
+      <CameraContextModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSelect={handleContextSelect}
+      />
+    </>
   );
 }
 

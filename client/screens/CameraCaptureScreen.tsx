@@ -16,13 +16,44 @@ type PhotoItem = {
   photoId?: string;
 };
 
+type ContextType = 'documentation' | 'inspection' | 'deviation';
+
 export function CameraCaptureScreen({ route, navigation }: any) {
   const styles = useThemedStyles(createCameraCaptureStyles);
-  const { orderId } = route.params;
+  const { orderId, contextType, contextLabel, photoSlot } = route.params as {
+    orderId: string | number;
+    contextType?: ContextType;
+    contextLabel?: string;
+    photoSlot?: 'before' | 'after' | 'single';
+  };
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  const contextBannerColor: Record<ContextType, string> = {
+    documentation: Colors.infoLight,
+    inspection: Colors.primaryLight,
+    deviation: '#FFF8E1',
+  };
+
+  const contextIcon: Record<ContextType, string> = {
+    documentation: 'camera',
+    inspection: 'clipboard',
+    deviation: 'alert-triangle',
+  };
+
+  const contextIconColor: Record<ContextType, string> = {
+    documentation: Colors.secondary,
+    inspection: Colors.primary,
+    deviation: Colors.warning,
+  };
+
+  function photoSlotLabel(slot?: string): string {
+    if (slot === 'before') return ' — Före-bild';
+    if (slot === 'after') return ' — Efter-bild';
+    return '';
+  }
 
   async function takePhoto() {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -64,6 +95,9 @@ export function CameraCaptureScreen({ route, navigation }: any) {
       const presignRes = await apiRequest('POST', `/api/mobile/orders/${orderId}/upload-photo`, {
         filename: `photo_${Date.now()}.jpg`,
         contentType: 'image/jpeg',
+        context: contextType || 'documentation',
+        contextLabel: contextLabel || null,
+        photoSlot: photoSlot || null,
       });
 
       if (presignRes.uploadUrl) {
@@ -85,6 +119,9 @@ export function CameraCaptureScreen({ route, navigation }: any) {
 
         await apiRequest('POST', `/api/mobile/orders/${orderId}/confirm-photo`, {
           photoId: presignRes.photoId,
+          context: contextType || 'documentation',
+          contextLabel: contextLabel || null,
+          photoSlot: photoSlot || null,
         });
 
         setPhotos(prev => prev.map((p, i) => i === index ? { ...p, status: 'uploaded', photoId: presignRes.photoId } : p));
@@ -136,17 +173,36 @@ export function CameraCaptureScreen({ route, navigation }: any) {
   const pendingCount = photos.filter(p => p.status === 'pending' || p.status === 'failed').length;
   const uploadedCount = photos.filter(p => p.status === 'uploaded').length;
 
+  const activeCt = contextType as ContextType | undefined;
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingTop: headerHeight + Spacing.xl, paddingBottom: insets.bottom + Spacing.xxl }}
       testID="screen-CameraCapture"
     >
+      {activeCt && contextLabel ? (
+        <View style={[styles.contextBanner, { backgroundColor: contextBannerColor[activeCt] }]}>
+          <Feather
+            name={contextIcon[activeCt] as any}
+            size={16}
+            color={contextIconColor[activeCt]}
+          />
+          <ThemedText variant="caption" color={contextIconColor[activeCt]} style={styles.contextText}>
+            {contextLabel}{photoSlotLabel(photoSlot)}
+          </ThemedText>
+        </View>
+      ) : null}
+
       <ThemedText variant="heading" style={styles.title}>
         Foton
       </ThemedText>
       <ThemedText variant="body" color={Colors.textSecondary} style={styles.subtitle}>
-        Ta bilder av objekt eller avvikelser
+        {activeCt === 'inspection'
+          ? 'Dokumentera kontrollpunkten med foto'
+          : activeCt === 'deviation'
+            ? 'Fotografera avvikelsen som bevis'
+            : 'Ta bilder av objekt eller avvikelser'}
       </ThemedText>
 
       <View style={styles.photoGrid}>
@@ -179,7 +235,7 @@ export function CameraCaptureScreen({ route, navigation }: any) {
         <Pressable style={styles.addPhotoButton} onPress={pickFromGallery} testID="button-pick-gallery">
           <Feather name="image" size={32} color={Colors.primary} />
           <ThemedText variant="caption" color={Colors.primary}>
-            Valj bild
+            Välj bild
           </ThemedText>
         </Pressable>
       </View>
@@ -189,7 +245,7 @@ export function CameraCaptureScreen({ route, navigation }: any) {
           <ThemedText variant="caption" color={Colors.textSecondary}>
             {uploadedCount > 0 ? `${uploadedCount} uppladdade` : ''}
             {uploadedCount > 0 && pendingCount > 0 ? ' | ' : ''}
-            {pendingCount > 0 ? `${pendingCount} vantar` : ''}
+            {pendingCount > 0 ? `${pendingCount} väntar` : ''}
           </ThemedText>
         </View>
       ) : null}
@@ -216,7 +272,7 @@ export function CameraCaptureScreen({ route, navigation }: any) {
         <View style={styles.webNote}>
           <Feather name="info" size={16} color={Colors.info} />
           <ThemedText variant="body" color={Colors.textSecondary}>
-            Kor i Expo Go for full kamerafunktionalitet
+            Kör i Expo Go för full kamerafunktionalitet
           </ThemedText>
         </View>
       ) : null}
@@ -229,6 +285,18 @@ const createCameraCaptureStyles = () => StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
     paddingHorizontal: Spacing.lg,
+  },
+  contextBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderRadius: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  contextText: {
+    fontWeight: '600',
   },
   title: {
     marginBottom: Spacing.xs,

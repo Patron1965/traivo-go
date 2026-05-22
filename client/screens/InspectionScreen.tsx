@@ -37,11 +37,16 @@ interface CategoryState {
 
 export function InspectionScreen({ route, navigation }: any) {
   const styles = useThemedStyles(createInspectionStyles);
-  const { orderId } = route.params;
+  const { orderId, focusCategory, focusLabel } = route.params as {
+    orderId: string | number;
+    focusCategory?: string;
+    focusLabel?: string;
+    focusSlot?: string;
+  };
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(focusCategory ?? null);
 
   const [categories, setCategories] = useState<Record<string, CategoryState>>(() => {
     const init: Record<string, CategoryState> = {};
