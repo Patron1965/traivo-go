@@ -530,6 +530,28 @@ export function OrderDetailScreen({ route, navigation }: any) {
     },
   });
 
+  function navigateToNextOrder() {
+    const ACTIVE_STATUSES: OrderStatus[] = [
+      'dispatched', 'en_route', 'in_progress', 'on_site', 'paborjad',
+      'planerad_resurs', 'planerad_las', 'planned',
+    ];
+    const allQueries = queryClient.getQueriesData<Order[]>({ queryKey: ['/api/mobile/my-orders'] });
+    let nextOrder: Order | undefined;
+    for (const [, data] of allQueries) {
+      if (Array.isArray(data)) {
+        const found = data.find(
+          o => String(o.id) !== String(orderId) && ACTIVE_STATUSES.includes(o.status)
+        );
+        if (found) { nextOrder = found; break; }
+      }
+    }
+    if (nextOrder) {
+      navigation.replace('OrderDetail', { orderId: nextOrder.id });
+    } else {
+      navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+    }
+  }
+
   function startAutoAdvance() {
     setShowAutoAdvance(true);
     setAutoAdvanceCountdown(5);
@@ -541,7 +563,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
         if (autoAdvanceTimerRef.current) clearInterval(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = null;
         setShowAutoAdvance(false);
-        navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+        navigateToNextOrder();
       }
     }, 1000);
   }
@@ -831,6 +853,35 @@ export function OrderDetailScreen({ route, navigation }: any) {
               </Pressable>
             ) : null}
           </View>
+        </View>
+
+        <View style={styles.tabBar}>
+          {([
+            { id: 'info', label: 'Info', icon: 'info' },
+            { id: 'actions', label: 'Åtgärd', icon: 'zap' },
+            { id: 'time', label: 'Tid', icon: 'clock' },
+            { id: 'notes', label: 'Ant.', icon: 'edit-2' },
+          ] as const).map(tab => (
+            <Pressable
+              key={tab.id}
+              style={[styles.tabBarItem, activeTab === tab.id ? styles.tabBarItemActive : null]}
+              onPress={() => setActiveTab(tab.id)}
+              testID={`tab-${tab.id}`}
+            >
+              <Feather
+                name={tab.icon}
+                size={18}
+                color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
+              />
+              <ThemedText
+                variant="caption"
+                color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
+                style={activeTab === tab.id ? styles.tabLabelActive : undefined}
+              >
+                {tab.label}
+              </ThemedText>
+            </Pressable>
+          ))}
         </View>
 
         {reassignWarning ? (
@@ -1364,35 +1415,6 @@ export function OrderDetailScreen({ route, navigation }: any) {
         })() : null}
       </ScrollView>
 
-      <View style={styles.tabBar}>
-        {([
-          { id: 'info', label: 'Info', icon: 'info' },
-          { id: 'actions', label: 'Åtgärd', icon: 'zap' },
-          { id: 'time', label: 'Tid', icon: 'clock' },
-          { id: 'notes', label: 'Ant.', icon: 'edit-2' },
-        ] as const).map(tab => (
-          <Pressable
-            key={tab.id}
-            style={[styles.tabBarItem, activeTab === tab.id ? styles.tabBarItemActive : null]}
-            onPress={() => setActiveTab(tab.id)}
-            testID={`tab-${tab.id}`}
-          >
-            <Feather
-              name={tab.icon}
-              size={18}
-              color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
-            />
-            <ThemedText
-              variant="caption"
-              color={activeTab === tab.id ? Colors.primary : Colors.textMuted}
-              style={activeTab === tab.id ? styles.tabLabelActive : undefined}
-            >
-              {tab.label}
-            </ThemedText>
-          </Pressable>
-        ))}
-      </View>
-
       {!isFinished && !order.isLocked ? (
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + Spacing.md }]}>
           <Pressable
@@ -1482,7 +1504,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
                 style={[styles.confirmOk, { backgroundColor: Colors.success }]}
                 onPress={() => {
                   cancelAutoAdvance();
-                  navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+                  navigateToNextOrder();
                 }}
                 testID="button-autoadv-go"
               >

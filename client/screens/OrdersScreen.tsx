@@ -976,7 +976,7 @@ const createOrdersStyles = () => StyleSheet.create({
     opacity: 0.7,
   },
   statusStripe: {
-    width: 5,
+    width: 4,
     borderTopLeftRadius: BorderRadius.lg,
     borderBottomLeftRadius: BorderRadius.lg,
   },
