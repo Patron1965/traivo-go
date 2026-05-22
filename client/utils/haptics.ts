@@ -45,3 +45,9 @@ export async function hapticSelection() {
     Haptics.selectionAsync();
   }
 }
+
+export async function triggerHaptic(style: 'light' | 'medium' | 'heavy' = 'medium') {
+  if (style === 'light') return hapticLight();
+  if (style === 'heavy') return hapticMedium();
+  return hapticMedium();
+}
