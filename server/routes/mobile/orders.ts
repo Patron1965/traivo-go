@@ -873,6 +873,14 @@ function getMockV2Extras(order: any) {
       ]
     : [];
 
+  if (orderId === 1) {
+    return {
+      frozen, bomChecklist, dependencyStatus: [], canStart: true, blockedBy: [],
+      isPreTask: true, parentWorkOrderId: 2, dependencyOffsetMinutes: -2880,
+      invoiceQueueStatus: null,
+    };
+  }
+
   if (orderId === 2) {
     const order1 = MOCK_ORDERS.find((o: any) => o.id === 1);
     const isOrder1Completed = order1
@@ -882,10 +890,10 @@ function getMockV2Extras(order: any) {
     const dependencyStatus = dep
       ? [{ orderId: String(dep.dependsOnOrderId), orderTitle: 'Tömning kärl – BRF Sjöutsikten', status: order1?.status || 'planerad_resurs', type: 'must_complete_first', isCompleted: isOrder1Completed, isBlocking: !isOrder1Completed }]
       : [];
-    return { frozen, bomChecklist, dependencyStatus, canStart: isOrder1Completed, blockedBy: isOrder1Completed ? [] : [String(dep?.dependsOnOrderId || 1)] };
+    return { frozen, bomChecklist, dependencyStatus, canStart: isOrder1Completed, blockedBy: isOrder1Completed ? [] : [String(dep?.dependsOnOrderId || 1)], isPreTask: false, parentWorkOrderId: null, invoiceQueueStatus: null };
   }
 
-  return { frozen, bomChecklist, dependencyStatus: [], canStart: true, blockedBy: [] };
+  return { frozen, bomChecklist, dependencyStatus: [], canStart: true, blockedBy: [], isPreTask: false, parentWorkOrderId: null, invoiceQueueStatus: null };
 }
 
 router.get('/v2/orders/:id', async (req, res) => {

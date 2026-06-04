@@ -41,6 +41,23 @@ function formatDuration(seconds: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function formatPreTaskOffset(offsetMinutes?: number | null): string {
+  const base = 'Förberedande uppgift som ska utföras före huvuduppdraget';
+  if (offsetMinutes == null || offsetMinutes >= 0) return base;
+  const mins = Math.abs(offsetMinutes);
+  const days = Math.floor(mins / 1440);
+  const hours = Math.floor((mins % 1440) / 60);
+  let when: string;
+  if (days > 0) {
+    when = `${days} ${days === 1 ? 'dygn' : 'dygn'}${hours > 0 ? ` ${hours} h` : ''}`;
+  } else if (hours > 0) {
+    when = `${hours} ${hours === 1 ? 'timme' : 'timmar'}`;
+  } else {
+    when = `${mins} min`;
+  }
+  return `Utförs ${when} före huvuduppdraget`;
+}
+
 function formatDurationShort(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
@@ -926,6 +943,46 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </Card>
         ) : null}
 
+        {order.isPreTask ? (
+          <Card style={styles.preTaskBanner}>
+            <View style={styles.alertRow}>
+              <Feather name="corner-up-right" size={18} color={Colors.secondary} />
+              <View style={styles.alertTextContainer}>
+                <ThemedText variant="subheading" color={Colors.secondary}>Föruppgift</ThemedText>
+                <ThemedText variant="caption" color={Colors.textSecondary}>
+                  {formatPreTaskOffset(order.dependencyOffsetMinutes)}
+                </ThemedText>
+                {order.parentWorkOrderId != null ? (
+                  <Pressable
+                    onPress={() => navigation.push('OrderDetail', { orderId: order.parentWorkOrderId as number | string })}
+                    testID="link-parent-order"
+                  >
+                    <ThemedText variant="caption" color={Colors.primary} style={styles.blockedDepLink}>
+                      Visa huvuduppdrag
+                    </ThemedText>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
+        {isFinished && (order.invoiceQueueStatus === 'held' || order.invoiceQueueStatus === 'pending') ? (
+          <Card style={styles.invoiceHeldBanner}>
+            <View style={styles.alertRow}>
+              <Feather name="file-text" size={18} color={Colors.warning} />
+              <View style={styles.alertTextContainer}>
+                <ThemedText variant="subheading" color={Colors.warning}>Klar i fält — inväntar fakturering</ThemedText>
+                <ThemedText variant="caption" color={Colors.textSecondary}>
+                  {order.invoiceQueueStatus === 'held'
+                    ? 'Uppdraget är klart men hålls för samlingsfaktura (väntar på periodslut).'
+                    : 'Uppdraget är klart och köat för fakturering.'}
+                </ThemedText>
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
         {frozen?.isFrozen ? (
           <Card style={styles.frozenBanner}>
             <View style={styles.alertRow}>
@@ -948,7 +1005,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
               <Feather name="clock" size={18} color={Colors.warning} />
               <View style={styles.alertTextContainer}>
                 <ThemedText variant="subheading" color={Colors.warning}>Väntar på föregångare</ThemedText>
-                {dependencyStatus?.filter(d => d.isBlocking).map(dep => (
+                {(dependencyStatus?.filter(d => d.isBlocking) ?? []).map(dep => (
                   <Pressable
                     key={dep.orderId}
                     onPress={() => navigation.push('OrderDetail', { orderId: dep.orderId })}
@@ -958,7 +1015,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
                       {dep.orderTitle || dep.orderId}
                     </ThemedText>
                   </Pressable>
-                )) ?? null}
+                ))}
               </View>
             </View>
           </Card>
@@ -2361,6 +2418,16 @@ const createOrderDetailStyles = () => StyleSheet.create({
     borderLeftColor: Colors.info,
   },
   blockedBanner: {
+    backgroundColor: 'rgba(255, 165, 0, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.warning,
+  },
+  preTaskBanner: {
+    backgroundColor: 'rgba(74, 155, 155, 0.08)',
+    borderLeftWidth: 3,
+    borderLeftColor: Colors.secondary,
+  },
+  invoiceHeldBanner: {
     backgroundColor: 'rgba(255, 165, 0, 0.08)',
     borderLeftWidth: 3,
     borderLeftColor: Colors.warning,

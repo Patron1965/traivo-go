@@ -160,6 +160,9 @@ const MOCK_ORDERS: any[] = [
     ],
     dependencies: [],
     isLocked: false,
+    isPreTask: true,
+    parentWorkOrderId: 2,
+    dependencyOffsetMinutes: -2880,
     orderNotes: [
       { id: 1, orderId: 1, text: 'Ny kod på porten sedan förra veckan', createdBy: 'Kontor', createdAt: new Date(Date.now() - 86400000).toISOString() },
     ],

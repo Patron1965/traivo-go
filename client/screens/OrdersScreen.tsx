@@ -539,6 +539,15 @@ function OrderCardContent({
             ) : null}
 
             <View style={styles.badgeRow}>
+              {order.isPreTask ? (
+                <View style={styles.preTaskTag} testID={`badge-pretask-${order.id}`}>
+                  <Feather name="corner-up-right" size={10} color={Colors.secondary} />
+                  <ThemedText variant="caption" color={Colors.secondary} style={styles.tagText}>
+                    FÖRUPPGIFT
+                  </ThemedText>
+                </View>
+              ) : null}
+
               {isEscalatedUrgent ? (
                 <View style={styles.escalatedTag}>
                   <Feather name="alert-triangle" size={10} color="#FFFFFF" />
@@ -1076,6 +1085,15 @@ const createOrdersStyles = () => StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     backgroundColor: Colors.infoLight,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: BorderRadius.sm,
+  },
+  preTaskTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: Colors.secondaryLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: BorderRadius.sm,

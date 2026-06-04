@@ -286,9 +286,15 @@ export interface Order {
   dependencyStatus?: DependencyStatus[];
   canStart?: boolean;
   blockedBy?: string[];
+  isPreTask?: boolean;
+  parentWorkOrderId?: number | string | null;
+  dependencyOffsetMinutes?: number | null;
+  invoiceQueueStatus?: InvoiceQueueStatus | null;
   apiVersion?: string;
   isOfflineOnly?: boolean;
 }
+
+export type InvoiceQueueStatus = 'held' | 'pending' | 'consolidated' | 'exported';
 
 export type ExecutionStatus =
   | 'not_started'

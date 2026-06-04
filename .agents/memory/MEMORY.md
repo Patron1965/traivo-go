@@ -1,0 +1,1 @@
+- [Order field enrichment](order-field-enrichment.md) — new Order fields must be wired in enrichOrderForMobile, getMockV2Extras, AND transformPlannixOrder or they vanish in list vs detail / mock vs live.
