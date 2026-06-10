@@ -639,39 +639,26 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
     }
 
     try {
-      const result = await apiRequest('POST', '/api/mobile/ai/voice-command', { audio: base64 });
-      const transcript = result.transcript || '';
+      const transcribeResult = await apiRequest('POST', '/api/mobile/ai/transcribe', { audio: base64 });
+      const transcript = transcribeResult.text || '';
       setVoiceTranscript(transcript);
       setVoiceOverlayVisible(false);
-      if (result.action === 'unknown') {
-        if (!tryLocalKeywordMatch(transcript)) {
-          handleUnknownCommand();
-        }
-      } else {
-        executeVoiceAction(result.action, result.displayMessage);
+      if (transcript && tryLocalKeywordMatch(transcript)) {
+        return;
       }
+      handleUnknownCommand();
     } catch {
       if (localText && tryLocalKeywordMatch(localText)) {
         setVoiceProcessing(false);
         return;
       }
-      try {
-        const transcribeResult = await apiRequest('POST', '/api/mobile/ai/transcribe', { audio: base64 });
-        const transcript = transcribeResult.text || '';
-        setVoiceTranscript(transcript);
-        if (transcript && tryLocalKeywordMatch(transcript)) {
-          return;
-        }
-        handleUnknownCommand();
-      } catch {
-        setVoiceOverlayVisible(true);
-        setVoiceError(true);
-        triggerHaptic('error');
-        const msg = 'Röstkommando är inte tillgängligt just nu. Försök igen senare.';
-        setVoiceTranscript(msg);
-        showVoiceFeedback(msg);
-        speakConfirmation(msg);
-      }
+      setVoiceOverlayVisible(true);
+      setVoiceError(true);
+      triggerHaptic('error');
+      const msg = 'Röstkommando är inte tillgängligt just nu. Försök igen senare.';
+      setVoiceTranscript(msg);
+      showVoiceFeedback(msg);
+      speakConfirmation(msg);
     } finally {
       setVoiceProcessing(false);
     }

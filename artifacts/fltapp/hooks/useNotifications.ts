@@ -81,7 +81,7 @@ export function useNotifications(): UseNotificationsReturn {
 
   async function fetchUnreadCount() {
     try {
-      const data = await apiRequest('GET', '/api/mobile/notifications/unread-count', undefined, token);
+      const data = await apiRequest('GET', '/api/mobile/notifications/count', undefined, token);
       if (data.success && data.unreadCount != null) {
         setUnreadCount(data.unreadCount);
         await AsyncStorage.setItem(COUNT_CACHE_KEY, String(data.unreadCount));
@@ -137,7 +137,7 @@ export function useNotifications(): UseNotificationsReturn {
 export function useUnreadCount(): number {
   const { token } = useAuth();
   const { data } = useQuery<UnreadCountResponse>({
-    queryKey: ['/api/mobile/notifications/unread-count'],
+    queryKey: ['/api/mobile/notifications/count'],
     enabled: !!token,
     refetchInterval: 30000,
     staleTime: 15000,

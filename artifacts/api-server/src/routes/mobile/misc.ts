@@ -767,7 +767,7 @@ router.get('/eta-notification/config', async (req: Request, res: Response) => {
 
 const mockUserPreferences: Record<string, any> = {};
 
-router.get('/user/preferences', async (req: Request, res: Response) => {
+router.get('/preferences', async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
     const driverId = String(res.locals.mobileResourceId);
     res.json({
@@ -787,12 +787,12 @@ router.get('/user/preferences', async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { status, data } = await plannixFetch('/api/mobile/user/preferences', { headers: getAuthHeader(req) });
+    const { status, data } = await plannixFetch('/api/mobile/preferences', { headers: getAuthHeader(req) });
     res.status(status).json(data);
   } catch { res.status(503).json({ error: 'Kunde inte hamta preferenser.' }); }
 });
 
-router.patch('/user/preferences', async (req: Request, res: Response) => {
+router.patch('/preferences', async (req: Request, res: Response) => {
   if (IS_MOCK_MODE) {
     const driverId = String(res.locals.mobileResourceId);
     if (!mockUserPreferences[driverId]) mockUserPreferences[driverId] = {};
@@ -801,14 +801,14 @@ router.patch('/user/preferences', async (req: Request, res: Response) => {
     return;
   }
   try {
-    const { status, data } = await plannixFetch('/api/mobile/user/preferences', {
+    const { status, data } = await plannixFetch('/api/mobile/preferences', {
       method: 'PATCH', headers: getAuthHeader(req), body: JSON.stringify(req.body),
     });
     res.status(status).json(data);
   } catch { res.status(503).json({ error: 'Kunde inte spara preferenser.' }); }
 });
 
-router.get('/app/config', async (req: Request, res: Response) => {
+router.get('/app-config', async (req: Request, res: Response) => {
   res.json({
     success: true,
     config: {

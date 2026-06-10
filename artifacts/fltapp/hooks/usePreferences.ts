@@ -74,7 +74,7 @@ export function usePreferences(): UsePreferencesReturn {
   async function fetchPreferences() {
     try {
       setIsLoading(true);
-      const data = await apiRequest('GET', '/api/mobile/user/preferences', undefined, token);
+      const data = await apiRequest('GET', '/api/mobile/preferences', undefined, token);
       if (data.success) {
         const prefs = { ...DEFAULT_PREFS, ...data.preferences };
         setPreferences(prefs);
@@ -98,7 +98,7 @@ export function usePreferences(): UsePreferencesReturn {
     });
 
     try {
-      await apiRequest('PATCH', '/api/mobile/user/preferences', { [key]: value }, token);
+      await apiRequest('PATCH', '/api/mobile/preferences', { [key]: value }, token);
     } catch (e) {
       console.error('Failed to update preference:', e);
       await fetchPreferences();
@@ -113,7 +113,7 @@ export function usePreferences(): UsePreferencesReturn {
     });
 
     try {
-      await apiRequest('PATCH', '/api/mobile/user/preferences', updates, token);
+      await apiRequest('PATCH', '/api/mobile/preferences', updates, token);
     } catch (e) {
       console.error('Failed to update preferences:', e);
       await fetchPreferences();

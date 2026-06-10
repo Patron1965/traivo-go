@@ -556,14 +556,9 @@ export function MapScreen({ navigation }: any) {
           testID="button-optimize-route"
           style={[styles.optimizeButton, { top: headerHeight + 8 + (usingCachedData ? 36 : 0) }]}
           onPress={() => {
-            const orderIds = activeOrders.map(o => String(o.id));
-            submitOptimization({
-              resourceId: String(user?.id || ''),
-              date: new Date().toISOString().split('T')[0],
-              orderIds,
-              startLat: routeOrigin?.latitude,
-              startLng: routeOrigin?.longitude,
-            });
+            if (coordsParam) {
+              submitOptimization({ coords: coordsParam });
+            }
           }}
         >
           <Feather name="zap" size={14} color={Colors.textInverse} />

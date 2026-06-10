@@ -8,11 +8,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
-import { fetch as expoFetch } from 'expo/fetch';
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
-import { apiRequest, getApiUrl } from '../lib/query-client';
+import { apiRequest } from '../lib/query-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Order } from '../types';
 
@@ -207,8 +206,6 @@ export function AIAssistantScreen() {
         }))
       : [];
 
-    let accumulated = '';
-
     try {
       let authToken: string | null = null;
       try {
@@ -219,69 +216,14 @@ export function AIAssistantScreen() {
         }
       } catch {}
 
-      const url = new URL('/api/mobile/ai/chat/stream', getApiUrl()).toString();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-
-      const response = await expoFetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ message: trimmed, context }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`${response.status}`);
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error('No reader');
-
-      const decoder = new TextDecoder();
-      let firstChunkReceived = false;
-
-      let buffer = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          const data = line.slice(6).trim();
-          if (data === '[DONE]') break;
-          try {
-            const parsed = JSON.parse(data);
-            if (parsed.error) {
-              throw new Error(parsed.error);
-            }
-            if (parsed.content) {
-              accumulated += parsed.content;
-              const updatedContent = accumulated;
-              if (!firstChunkReceived) {
-                firstChunkReceived = true;
-                setIsLoading(false);
-              }
-              setMessages(prev =>
-                prev.map(m => m.id === aiMsgId ? { ...m, content: updatedContent } : m)
-              );
-            }
-          } catch (parseErr: any) {
-            if (parseErr.message === 'Streaming avbröts.') throw parseErr;
-          }
-        }
-      }
-
-      const finalContent = accumulated || 'Jag kunde inte bearbeta din förfrågan just nu.';
+      const result = await apiRequest('POST', '/api/mobile/ai/chat', { message: trimmed, context }, authToken);
+      const finalContent = result.response || 'Jag kunde inte bearbeta din förfrågan just nu.';
       setMessages(prev =>
         prev.map(m => m.id === aiMsgId ? { ...m, content: finalContent } : m)
       );
     } catch {
-      const errorContent = accumulated || 'Något gick fel. Försök igen senare.';
       setMessages(prev =>
-        prev.map(m => m.id === aiMsgId ? { ...m, content: errorContent } : m)
+        prev.map(m => m.id === aiMsgId ? { ...m, content: 'Något gick fel. Försök igen senare.' } : m)
       );
     } finally {
       setIsLoading(false);

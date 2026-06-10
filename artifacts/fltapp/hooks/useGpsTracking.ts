@@ -192,7 +192,20 @@ async function flushPositionBuffer() {
     if (!raw) return;
     const buffer: GpsPosition[] = JSON.parse(raw);
     if (buffer.length === 0) return;
-    await apiRequest('POST', '/api/mobile/position/batch', { positions: buffer });
+    for (const position of buffer) {
+      await apiRequest('POST', '/api/mobile/position', {
+        latitude: position.latitude,
+        longitude: position.longitude,
+        speed: position.speed,
+        heading: position.heading,
+        accuracy: position.accuracy,
+        trackingStatus: globalState.trackingStatus || 'active',
+        currentOrderId: globalCurrentOrderId,
+        lastPositionUpdate: position.timestamp
+          ? new Date(position.timestamp).toISOString()
+          : new Date().toISOString(),
+      });
+    }
     await AsyncStorage.removeItem(POSITION_BUFFER_KEY);
   } catch {}
 }

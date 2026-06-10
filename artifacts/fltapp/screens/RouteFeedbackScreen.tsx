@@ -58,22 +58,11 @@ export function RouteFeedbackScreen({ navigation }: any) {
     }
     setSubmitting(true);
     try {
-      let actualMetrics = null;
-      try {
-        actualMetrics = await apiRequest('GET', '/api/mobile/route-metrics/today', undefined, token);
-      } catch {}
-
       await apiRequest('POST', '/api/mobile/route-feedback', {
         rating,
         reasons: selectedReasons,
         comment,
         date: new Date().toISOString().split('T')[0],
-        actualMetrics: actualMetrics ? {
-          actualDistanceKm: actualMetrics.totalDistance,
-          actualDurationMin: actualMetrics.totalDuration,
-          stopsCompleted: actualMetrics.stopsCompleted,
-          stopsReordered: actualMetrics.stopsReordered,
-        } : undefined,
       }, token);
       setSubmitted(true);
     } catch (err: any) {

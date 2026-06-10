@@ -32,7 +32,7 @@ export function useAppConfig() {
       const cached = await AsyncStorage.getItem(CONFIG_CACHE_KEY);
       if (cached) setConfig(JSON.parse(cached));
 
-      const data = await apiRequest('GET', '/api/mobile/app/config', undefined, token);
+      const data = await apiRequest('GET', '/api/mobile/app-config', undefined, token);
       if (data.success) {
         setConfig(data.config);
         await AsyncStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(data.config));

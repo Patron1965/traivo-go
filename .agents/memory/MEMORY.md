@@ -1,2 +1,3 @@
 - [expo-router with react-navigation tree](expo-react-nav-in-router.md) — use NavigationIndependentTree to embed a full react-navigation tree inside expo-router; independent={true} alone does not work.
 - [drizzle-kit push in non-TTY environments](drizzle-push-no-tty.md) — push/push-force both fail non-interactively when schema requires truncation; use the ensure-tables script instead.
+- [Mobile endpoint renames](mobile-endpoint-renames.md) — renaming an /api/mobile/* endpoint needs 4 coordinated edits (app call, app queryKey, mock route path, mock plannixFetch upstream) or dev/live silently diverge.
