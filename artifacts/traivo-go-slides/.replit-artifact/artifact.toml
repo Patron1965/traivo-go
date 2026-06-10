@@ -1,0 +1,31 @@
+kind = "slides"
+previewPath = "/traivo-go-slides/"
+title = "Traivo Go — Projektpresentation"
+version = "1.0.0"
+id = "artifacts/traivo-go-slides"
+router = "path"
+
+[[integratedSkills]]
+name = "slides"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/traivo-go-slides/" ]
+localPort = 21043
+
+[services.development]
+run = "pnpm --filter @workspace/traivo-go-slides run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/traivo-go-slides", "run", "build" ]
+publicDir = "artifacts/traivo-go-slides/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21043"
+BASE_PATH = "/traivo-go-slides/"
