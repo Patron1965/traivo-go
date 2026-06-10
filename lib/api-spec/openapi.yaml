@@ -1,0 +1,1942 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Traivo Go mobile API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication and user profile
+  - name: orders
+    description: Work order management
+  - name: notifications
+    description: Push notifications and alerts
+  - name: workSessions
+    description: Work session tracking
+  - name: routing
+    description: Route planning and optimization
+  - name: teams
+    description: Team collaboration
+  - name: urgentJobs
+    description: Urgent job assignments
+  - name: misc
+    description: Miscellaneous app endpoints
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /v1/health:
+    get:
+      operationId: healthCheckV1
+      tags: [health]
+      summary: Health check (v1 alias)
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # Auth
+  /v1/mobile/login:
+    post:
+      operationId: mobileLogin
+      tags: [auth]
+      summary: Authenticate driver
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+
+  /v1/mobile/logout:
+    post:
+      operationId: mobileLogout
+      tags: [auth]
+      summary: Log out driver
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Logged out
+
+  /v1/mobile/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /v1/mobile/me/notification-prefs:
+    patch:
+      operationId: updateNotificationPrefs
+      tags: [auth]
+      summary: Update notification preferences
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Updated
+
+  /v1/mobile/my-profiles:
+    get:
+      operationId: getMyProfiles
+      tags: [auth]
+      summary: Get all profiles for current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Profiles list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserProfile"
+
+  # Orders
+  /v1/mobile/my-orders:
+    get:
+      operationId: getMyOrders
+      tags: [orders]
+      summary: Get work orders for current driver
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /v1/mobile/orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get single work order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+
+  /v1/mobile/orders/{id}/status:
+    patch:
+      operationId: updateOrderStatus
+      tags: [orders]
+      summary: Update order status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatusRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /v1/mobile/orders/{id}/checklist:
+    get:
+      operationId: getOrderChecklist
+      tags: [orders]
+      summary: Get order checklist
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Checklist items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+    post:
+      operationId: updateOrderChecklist
+      tags: [orders]
+      summary: Update checklist item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Updated
+
+  /v1/mobile/orders/{id}/deviations:
+    post:
+      operationId: reportDeviation
+      tags: [orders]
+      summary: Report a deviation on an order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Deviation reported
+
+  /v1/mobile/orders/{id}/materials:
+    get:
+      operationId: getOrderMaterials
+      tags: [orders]
+      summary: Get materials used on order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Materials list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+    post:
+      operationId: logOrderMaterial
+      tags: [orders]
+      summary: Log material used on order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Material logged
+
+  /v1/mobile/orders/{id}/signature:
+    post:
+      operationId: submitOrderSignature
+      tags: [orders]
+      summary: Submit customer signature for order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                signature:
+                  type: string
+              required: [signature]
+      responses:
+        "200":
+          description: Signature saved
+
+  /v1/mobile/orders/{id}/notes:
+    post:
+      operationId: addOrderNote
+      tags: [orders]
+      summary: Add note to order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note:
+                  type: string
+              required: [note]
+      responses:
+        "200":
+          description: Note added
+
+  /v1/mobile/orders/{id}/substeps/{stepId}:
+    patch:
+      operationId: updateOrderSubstep
+      tags: [orders]
+      summary: Update order substep
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: stepId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Substep updated
+
+  /v1/mobile/orders/{id}/inspections:
+    post:
+      operationId: createOrderInspection
+      tags: [orders]
+      summary: Create inspection for order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Inspection created
+
+  /v1/mobile/inspections/{orderId}/photos:
+    get:
+      operationId: getInspectionPhotos
+      tags: [orders]
+      summary: Get inspection photos for order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Photos list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+    post:
+      operationId: uploadInspectionPhoto
+      tags: [orders]
+      summary: Upload inspection photo
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Photo uploaded
+
+  /v1/mobile/orders/{id}/upload-photo:
+    post:
+      operationId: uploadOrderPhoto
+      tags: [orders]
+      summary: Upload photo for order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Photo uploaded
+
+  /v1/mobile/orders/{id}/confirm-photo:
+    post:
+      operationId: confirmOrderPhoto
+      tags: [orders]
+      summary: Confirm photo upload
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Photo confirmed
+
+  /v1/mobile/orders/{id}/customer-signoff:
+    post:
+      operationId: customerSignoff
+      tags: [orders]
+      summary: Customer digital sign-off
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Sign-off recorded
+
+  /v1/mobile/orders/{id}/time-entries:
+    get:
+      operationId: getOrderTimeEntries
+      tags: [orders]
+      summary: Get time entries for order
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Time entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+
+  /v1/mobile/v2/orders/{id}:
+    get:
+      operationId: getOrderV2
+      tags: [orders]
+      summary: Get order (v2, enriched)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Enriched order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /v1/mobile/quick-action:
+    post:
+      operationId: quickAction
+      tags: [orders]
+      summary: Perform a quick action on an order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Action performed
+
+  /v1/mobile/travel-times:
+    post:
+      operationId: getTravelTimes
+      tags: [orders]
+      summary: Get estimated travel times between locations
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Travel times
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/time-summary:
+    get:
+      operationId: getTimeSummary
+      tags: [orders]
+      summary: Get time summary for driver
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Time summary
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/statistics:
+    get:
+      operationId: getStatistics
+      tags: [orders]
+      summary: Get driver statistics
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  # Notifications
+  /v1/mobile/notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: Get notifications for driver
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  /v1/mobile/notifications/count:
+    get:
+      operationId: getNotificationsCount
+      tags: [notifications]
+      summary: Get unread notification count
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Notification count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                required: [count]
+
+  /v1/mobile/notifications/unread-count:
+    get:
+      operationId: getUnreadNotificationCount
+      tags: [notifications]
+      summary: Get unread count (alias)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Unread count
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Marked as read
+
+  /v1/mobile/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All marked as read
+
+  /v1/mobile/notifications/token:
+    post:
+      operationId: getWebSocketToken
+      tags: [notifications]
+      summary: Get a short-lived WebSocket auth token
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                resourceId:
+                  type: string
+              required: [resourceId]
+      responses:
+        "200":
+          description: Token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                required: [token]
+
+  # Work sessions
+  /v1/mobile/work-sessions/start:
+    post:
+      operationId: startWorkSession
+      tags: [workSessions]
+      summary: Start a work session
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSession"
+
+  /v1/mobile/work-sessions/active:
+    get:
+      operationId: getActiveWorkSession
+      tags: [workSessions]
+      summary: Get active work session
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active session or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSession"
+
+  /v1/mobile/work-sessions/{id}/stop:
+    post:
+      operationId: stopWorkSession
+      tags: [workSessions]
+      summary: Stop a work session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Session stopped
+
+  /v1/mobile/work-sessions/{id}/pause:
+    post:
+      operationId: pauseWorkSession
+      tags: [workSessions]
+      summary: Pause a work session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session paused
+
+  /v1/mobile/work-sessions/{id}/resume:
+    post:
+      operationId: resumeWorkSession
+      tags: [workSessions]
+      summary: Resume a paused work session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session resumed
+
+  /v1/mobile/work-sessions/{id}/entries:
+    post:
+      operationId: addWorkSessionEntry
+      tags: [workSessions]
+      summary: Add time entry to work session
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Entry added
+
+  # Routing
+  /v1/mobile/route:
+    get:
+      operationId: getRoute
+      tags: [routing]
+      summary: Get optimized route for today
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Route data
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/route-optimized:
+    get:
+      operationId: getRouteOptimized
+      tags: [routing]
+      summary: Get optimized route with waypoints
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Optimized route
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/optimize-route:
+    post:
+      operationId: submitRouteOptimization
+      tags: [routing]
+      summary: Submit route optimization job
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Optimization job submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+                required: [jobId]
+
+  /v1/mobile/optimize-route/{jobId}/status:
+    get:
+      operationId: getOptimizationStatus
+      tags: [routing]
+      summary: Get route optimization job status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/optimize-route/{jobId}/result:
+    get:
+      operationId: getOptimizationResult
+      tags: [routing]
+      summary: Get route optimization result
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Optimization result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/position/batch:
+    post:
+      operationId: batchPositionUpdate
+      tags: [routing]
+      summary: Batch-upload position updates
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Positions recorded
+
+  /v1/mobile/route-metrics/today:
+    get:
+      operationId: getRoutemetricsToday
+      tags: [routing]
+      summary: Get route metrics for today
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Route metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/distance:
+    post:
+      operationId: calculateDistance
+      tags: [routing]
+      summary: Calculate distance between two points
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Distance result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/distance/batch:
+    post:
+      operationId: calculateDistanceBatch
+      tags: [routing]
+      summary: Calculate distances for multiple pairs
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Distance results
+
+  # Teams
+  /v1/mobile/my-team:
+    get:
+      operationId: getMyTeam
+      tags: [teams]
+      summary: Get current driver's team
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Team data
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/teams:
+    post:
+      operationId: createTeam
+      tags: [teams]
+      summary: Create a new team
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Team created
+
+  /v1/mobile/teams/{id}/invite:
+    post:
+      operationId: inviteToTeam
+      tags: [teams]
+      summary: Invite driver to team
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Invite sent
+
+  /v1/mobile/teams/{id}/accept:
+    post:
+      operationId: acceptTeamInvite
+      tags: [teams]
+      summary: Accept team invite
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Invite accepted
+
+  /v1/mobile/teams/{id}/leave:
+    post:
+      operationId: leaveTeam
+      tags: [teams]
+      summary: Leave a team
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Left team
+
+  /v1/mobile/teams/{id}:
+    delete:
+      operationId: deleteTeam
+      tags: [teams]
+      summary: Delete a team
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Team deleted
+
+  /v1/mobile/resources/search:
+    get:
+      operationId: searchResources
+      tags: [teams]
+      summary: Search for resources/drivers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+
+  /v1/mobile/team-invites:
+    get:
+      operationId: getTeamInvites
+      tags: [teams]
+      summary: Get pending team invites
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invites list
+
+  /v1/mobile/team-orders:
+    get:
+      operationId: getTeamOrders
+      tags: [teams]
+      summary: Get orders for team
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Team orders
+
+  # Urgent jobs
+  /v1/mobile/jobs/urgent/accept:
+    post:
+      operationId: acceptUrgentJob
+      tags: [urgentJobs]
+      summary: Accept an urgent job assignment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Accepted
+
+  /v1/mobile/jobs/urgent/decline:
+    post:
+      operationId: declineUrgentJob
+      tags: [urgentJobs]
+      summary: Decline an urgent job assignment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Declined
+
+  /v1/mobile/jobs/urgent/{id}/status:
+    post:
+      operationId: updateUrgentJobStatus
+      tags: [urgentJobs]
+      summary: Update urgent job status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Status updated
+
+  /v1/mobile/jobs/urgent/active:
+    get:
+      operationId: getActiveUrgentJob
+      tags: [urgentJobs]
+      summary: Get currently active urgent job
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Active urgent job or null
+
+  # Misc
+  /v1/mobile/tenant-branding:
+    get:
+      operationId: getTenantBranding
+      tags: [misc]
+      summary: Get tenant branding/theming configuration
+      security: []
+      responses:
+        "200":
+          description: Branding config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantBranding"
+
+  /v1/mobile/app/config:
+    get:
+      operationId: getAppConfig
+      tags: [misc]
+      summary: Get app configuration
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: App config
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/app/version-check:
+    get:
+      operationId: checkAppVersion
+      tags: [misc]
+      summary: Check if app version is current
+      security: []
+      responses:
+        "200":
+          description: Version check result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updateRequired:
+                    type: boolean
+                  latestVersion:
+                    type: string
+
+  /v1/mobile/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [misc]
+      summary: Get dashboard summary for driver
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Summary data
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/position:
+    post:
+      operationId: updatePosition
+      tags: [misc]
+      summary: Update driver GPS position
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PositionUpdate"
+      responses:
+        "200":
+          description: Position recorded
+
+  /v1/mobile/gps:
+    post:
+      operationId: submitGpsLocation
+      tags: [misc]
+      summary: Submit GPS location batch
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Locations recorded
+
+  /v1/mobile/status:
+    post:
+      operationId: updateDriverStatus
+      tags: [misc]
+      summary: Update driver availability status
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+              required: [status]
+      responses:
+        "200":
+          description: Status updated
+
+  /v1/mobile/push-token:
+    post:
+      operationId: registerPushToken
+      tags: [misc]
+      summary: Register device push token
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                platform:
+                  type: string
+              required: [token]
+      responses:
+        "200":
+          description: Token registered
+    delete:
+      operationId: unregisterPushToken
+      tags: [misc]
+      summary: Unregister device push token
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Token removed
+
+  /v1/mobile/route-feedback:
+    post:
+      operationId: submitRouteFeedback
+      tags: [misc]
+      summary: Submit feedback for a route
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Feedback submitted
+
+  /v1/mobile/route-feedback/mine:
+    get:
+      operationId: getMyRouteFeedback
+      tags: [misc]
+      summary: Get my route feedback submissions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feedback list
+
+  /v1/mobile/map-config:
+    get:
+      operationId: getMapConfig
+      tags: [misc]
+      summary: Get map configuration (API keys etc.)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Map config
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+  /v1/mobile/articles:
+    get:
+      operationId: getArticles
+      tags: [misc]
+      summary: Get knowledge base articles
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Articles list
+
+  /v1/mobile/weather:
+    get:
+      operationId: getWeather
+      tags: [misc]
+      summary: Get weather for driver location
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Weather data
+
+  /v1/mobile/terminology:
+    get:
+      operationId: getTerminology
+      tags: [misc]
+      summary: Get tenant-specific terminology
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Terminology map
+
+  /v1/mobile/user/preferences:
+    get:
+      operationId: getUserPreferences
+      tags: [misc]
+      summary: Get user preferences
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    patch:
+      operationId: updateUserPreferences
+      tags: [misc]
+      summary: Update user preferences
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Preferences updated
+
+  /v1/mobile/break-config:
+    get:
+      operationId: getBreakConfig
+      tags: [misc]
+      summary: Get break configuration
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Break config
+
+  /v1/mobile/statistics/summary:
+    get:
+      operationId: getStatisticsSummary
+      tags: [misc]
+      summary: Get statistics summary
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Statistics summary
+
+  /v1/mobile/deviations/mine:
+    get:
+      operationId: getMyDeviations
+      tags: [misc]
+      summary: Get my reported deviations
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Deviations list
+
+  /v1/mobile/sync:
+    post:
+      operationId: syncOfflineData
+      tags: [misc]
+      summary: Sync offline data to server
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Sync result
+
+  /v1/mobile/sync/status:
+    get:
+      operationId: getSyncStatus
+      tags: [misc]
+      summary: Get sync status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sync status
+
+  /v1/mobile/customer-change-requests:
+    post:
+      operationId: submitCustomerChangeRequest
+      tags: [misc]
+      summary: Submit a customer change request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Request submitted
+
+  /v1/mobile/customer-change-requests/categories:
+    get:
+      operationId: getChangeRequestCategories
+      tags: [misc]
+      summary: Get change request categories
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Categories
+
+  /v1/mobile/customer-change-requests/mine:
+    get:
+      operationId: getMyChangeRequests
+      tags: [misc]
+      summary: Get my change requests
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Change requests
+
+  /v1/mobile/work-orders/carry-over:
+    post:
+      operationId: carryOverWorkOrder
+      tags: [orders]
+      summary: Carry over an unfinished work order
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Carry over recorded
+
+  /v1/mobile/work-orders/{id}/auto-eta-sms:
+    post:
+      operationId: sendAutoEtaSms
+      tags: [orders]
+      summary: Send automatic ETA SMS to customer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: SMS sent
+
+  /v1/mobile/disruptions/trigger/delay:
+    post:
+      operationId: triggerDelayDisruption
+      tags: [misc]
+      summary: Trigger a delay disruption alert
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Disruption triggered
+
+  /v1/mobile/disruptions/trigger/early-completion:
+    post:
+      operationId: triggerEarlyCompletionDisruption
+      tags: [misc]
+      summary: Trigger early completion disruption
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Disruption triggered
+
+  /v1/mobile/disruptions/trigger/resource-unavailable:
+    post:
+      operationId: triggerResourceUnavailableDisruption
+      tags: [misc]
+      summary: Trigger resource unavailable disruption
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: Disruption triggered
+
+  /v1/mobile/eta-notification/history:
+    get:
+      operationId: getEtaNotificationHistory
+      tags: [misc]
+      summary: Get ETA notification history
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: ETA history
+
+  /v1/mobile/eta-notification/config:
+    get:
+      operationId: getEtaNotificationConfig
+      tags: [misc]
+      summary: Get ETA notification config
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: ETA config
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        pin:
+          type: string
+        method:
+          type: string
+          enum: [pin, email, account]
+      required: []
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+      required: [token]
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        resourceId:
+          type: string
+        role:
+          type: string
+        tenantId:
+          type: string
+      required: [id]
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        address:
+          type: string
+        scheduledStart:
+          type: string
+        scheduledEnd:
+          type: string
+        customerId:
+          type: string
+        customerName:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+      required: [id, status]
+
+    UpdateStatusRequest:
+      type: object
+      properties:
+        status:
+          type: string
+        note:
+          type: string
+        timestamp:
+          type: string
+      required: [status]
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        read:
+          type: boolean
+        createdAt:
+          type: string
+        type:
+          type: string
+      required: [id, title]
+
+    WorkSession:
+      type: object
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+        stoppedAt:
+          type: string
+        status:
+          type: string
+        totalMinutes:
+          type: number
+      required: [id, status]
+
+    PositionUpdate:
+      type: object
+      properties:
+        latitude:
+          type: number
+        longitude:
+          type: number
+        speed:
+          type: number
+        heading:
+          type: number
+        accuracy:
+          type: number
+        timestamp:
+          type: string
+        resourceId:
+          type: string
+      required: [latitude, longitude]
+
+    TenantBranding:
+      type: object
+      properties:
+        primaryColor:
+          type: string
+        logoUrl:
+          type: string
+        tenantName:
+          type: string
+        appName:
+          type: string
+      required: []

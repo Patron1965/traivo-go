@@ -1,1 +1,2 @@
-- [Order field enrichment](order-field-enrichment.md) — new Order fields must be wired in enrichOrderForMobile, getMockV2Extras, AND transformPlannixOrder or they vanish in list vs detail / mock vs live.
+- [expo-router with react-navigation tree](expo-react-nav-in-router.md) — use NavigationIndependentTree to embed a full react-navigation tree inside expo-router; independent={true} alone does not work.
+- [drizzle-kit push in non-TTY environments](drizzle-push-no-tty.md) — push/push-force both fail non-interactively when schema requires truncation; use the ensure-tables script instead.

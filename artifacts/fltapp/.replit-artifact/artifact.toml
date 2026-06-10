@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Traivo Go"
+version = "1.0.0"
+id = "artifacts/fltapp"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 19509
+
+[services.development]
+run = "pnpm --filter @workspace/fltapp run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/fltapp", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/fltapp", "run", "serve" ]
+
+[services.env]
+PORT = "19509"
+BASE_PATH = "/"
