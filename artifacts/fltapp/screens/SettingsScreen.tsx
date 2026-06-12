@@ -27,7 +27,7 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const { user } = useAuth();
   const { settings, updateSetting } = useSettings();
   const { preferences, updatePreference } = usePreferences();
-  const { isTracking, startTracking, stopTracking } = useGpsTracking();
+  const { isTracking, startTracking, stopTracking, batteryLevel, lowBattery } = useGpsTracking();
   const [themePreference, setThemePreference] = useThemePreference();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -116,6 +116,14 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             testID="switch-gps"
           />
         </View>
+        {isTracking && lowBattery ? (
+          <View style={styles.batteryWarning} testID="banner-low-battery">
+            <Feather name="battery" size={14} color={Colors.warning} />
+            <ThemedText variant="caption" color={Colors.warning} style={{ flex: 1 }}>
+              Lågt batteri{batteryLevel != null ? ` (${Math.round(batteryLevel * 100)}%)` : ''} — positionsuppdateringar sker mer sällan för att spara ström.
+            </ThemedText>
+          </View>
+        ) : null}
       </Card>
 
       <ThemedText variant="caption" color={Colors.textSecondary} style={styles.sectionLabel}>
@@ -415,6 +423,15 @@ const createSettingsStyles = () => StyleSheet.create({
     gap: Spacing.md,
     flex: 1,
     marginRight: Spacing.md,
+  },
+  batteryWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.divider,
   },
   appearanceSection: {
     paddingVertical: Spacing.sm,

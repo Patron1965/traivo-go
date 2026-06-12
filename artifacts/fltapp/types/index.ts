@@ -328,6 +328,17 @@ export const EXECUTION_STATUS_SEQUENCE: ExecutionStatus[] = [
   'signed_off',
 ];
 
+export interface ArticleFile {
+  name: string;
+  url: string;
+  type: string;
+}
+
+export type ArticleReportingType = 'antal' | 'status' | 'foto' | 'fotogalleri' | 'text';
+
+export const ARTICLE_REPORTING_STATUS_OPTIONS = ['OK', 'Avvikelse', 'Ej utförd'] as const;
+export type ArticleReportingStatus = (typeof ARTICLE_REPORTING_STATUS_OPTIONS)[number];
+
 export interface Article {
   id: number | string;
   name: string;
@@ -337,6 +348,17 @@ export interface Article {
   category: string;
   isSeasonal?: boolean;
   resolvedPrice?: number;
+  /** Instruction/PDF attachments shown to the driver. */
+  files?: ArticleFile[];
+  /** Drives the per-article reporting input shown at execution. null = no reporting. */
+  reportingType?: ArticleReportingType | null;
+  /** Metadata key the reported value is written back to (name-based, see spec §8). */
+  reportingMetadataField?: string | null;
+  /** When true, trigger a "take back / deposit" (pant) moment. */
+  shouldBeReturned?: boolean;
+  /** Effective production time in minutes. */
+  productionTimeMinutes?: number;
+  productionTimeSource?: 'resource' | 'list' | 'article';
 }
 
 export interface Contact {

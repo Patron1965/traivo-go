@@ -672,6 +672,30 @@ router.post('/orders/:id/notes', async (req, res) => {
   } catch { res.status(503).json({ error: 'Kunde inte spara anteckning.' }); }
 });
 
+router.post('/orders/:id/article-report', async (req, res) => {
+  if (IS_MOCK_MODE) {
+    const order = findMockOrder(req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order hittades inte' });
+    const reports = Array.isArray(req.body?.reports) ? req.body.reports : [];
+    if (!order.metadata) order.metadata = {};
+    // Field reporting writes the captured value back to order metadata, keyed by
+    // the article's reportingMetadataField (name-based, per spec §8).
+    for (const r of reports) {
+      const key = r?.reportingMetadataField;
+      if (typeof key === 'string' && key.length > 0) {
+        order.metadata[key] = r.value;
+      }
+    }
+    return res.json({ success: true, metadata: order.metadata });
+  }
+  try {
+    const { status, data } = await plannixFetch(`/api/mobile/orders/${req.params.id}/article-report`, {
+      method: 'POST', headers: getAuthHeader(req), body: JSON.stringify(req.body),
+    });
+    res.status(status).json(data);
+  } catch { res.status(503).json({ error: 'Kunde inte spara fältrapport.' }); }
+});
+
 router.patch('/orders/:id/substeps/:stepId', async (req, res) => {
   if (IS_MOCK_MODE) {
     const order = findMockOrder(req.params.id);

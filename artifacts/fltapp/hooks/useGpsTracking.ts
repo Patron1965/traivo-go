@@ -7,6 +7,15 @@ import type { GpsPosition } from '../types';
 
 const GPS_INTERVAL_MOVING = 15000;
 const GPS_INTERVAL_IDLE = 60000;
+// Battery-adaptive tiers (spec §7): when the device is discharging and the
+// battery runs low we stretch the polling interval to preserve charge over a
+// long shift. Charging devices always use the normal cadence.
+const GPS_INTERVAL_MOVING_LOW = 30000;
+const GPS_INTERVAL_IDLE_LOW = 120000;
+const GPS_INTERVAL_MOVING_CRITICAL = 60000;
+const GPS_INTERVAL_IDLE_CRITICAL = 300000;
+const BATTERY_LOW_THRESHOLD = 0.2;
+const BATTERY_CRITICAL_THRESHOLD = 0.1;
 const SPEED_THRESHOLD = 2;
 const GPS_ENABLED_KEY = '@gps_tracking_enabled';
 const POSITION_BUFFER_KEY = '@gps_position_buffer';
@@ -68,6 +77,9 @@ interface GpsState {
   currentPosition: GpsPosition | null;
   trackingStatus: TrackingStatus;
   permissionGranted: boolean;
+  batteryLevel: number | null;
+  batteryCharging: boolean;
+  lowBattery: boolean;
 }
 
 let globalState: GpsState = {
@@ -75,6 +87,9 @@ let globalState: GpsState = {
   currentPosition: null,
   trackingStatus: 'idle',
   permissionGranted: false,
+  batteryLevel: null,
+  batteryCharging: true,
+  lowBattery: false,
 };
 let globalIntervalId: ReturnType<typeof setInterval> | null = null;
 let globalListeners: Listener[] = [];
@@ -235,6 +250,49 @@ async function sendPositionGlobal(position: GpsPosition, retries = MAX_SEND_RETR
   }
 }
 
+async function getBatteryInfoGlobal(): Promise<{ level: number | null; charging: boolean }> {
+  try {
+    if (Platform.OS === 'web') {
+      const nav: any = typeof navigator !== 'undefined' ? navigator : null;
+      if (nav && typeof nav.getBattery === 'function') {
+        const b = await nav.getBattery();
+        return { level: typeof b.level === 'number' ? b.level : null, charging: !!b.charging };
+      }
+      return { level: null, charging: true };
+    }
+    const Battery = await import('expo-battery');
+    const level = await Battery.getBatteryLevelAsync();
+    const batteryState = await Battery.getBatteryStateAsync();
+    const charging =
+      batteryState === Battery.BatteryState.CHARGING || batteryState === Battery.BatteryState.FULL;
+    return { level: level >= 0 ? level : null, charging };
+  } catch {
+    // Battery API unavailable (web without support, missing module) — assume
+    // healthy so GPS cadence falls back to motion-only adaptivity.
+    return { level: null, charging: true };
+  }
+}
+
+function isLowBattery(level: number | null, charging: boolean): boolean {
+  return level != null && !charging && level <= BATTERY_LOW_THRESHOLD;
+}
+
+function computeInterval(isMoving: boolean, level: number | null, charging: boolean): number {
+  const critical = level != null && !charging && level <= BATTERY_CRITICAL_THRESHOLD;
+  if (critical) return isMoving ? GPS_INTERVAL_MOVING_CRITICAL : GPS_INTERVAL_IDLE_CRITICAL;
+  if (isLowBattery(level, charging)) return isMoving ? GPS_INTERVAL_MOVING_LOW : GPS_INTERVAL_IDLE_LOW;
+  return isMoving ? GPS_INTERVAL_MOVING : GPS_INTERVAL_IDLE;
+}
+
+function applyBatteryReading(level: number | null, charging: boolean) {
+  const low = isLowBattery(level, charging);
+  // Warn once on each fresh transition into low battery while tracking.
+  if (low && !globalState.lowBattery && globalState.isTracking && Platform.OS !== 'web') {
+    triggerNotification(NotificationFeedbackType.Warning).catch(() => {});
+  }
+  updateGlobalState({ batteryLevel: level, batteryCharging: charging, lowBattery: low });
+}
+
 async function startTrackingGlobal() {
   if (globalState.isTracking) return;
 
@@ -250,7 +308,11 @@ async function startTrackingGlobal() {
   const pos = await getCurrentPositionGlobal();
   if (pos) sendPositionGlobal(pos);
 
-  currentInterval = GPS_INTERVAL_MOVING;
+  const initialBattery = await getBatteryInfoGlobal();
+  applyBatteryReading(initialBattery.level, initialBattery.charging);
+  // Start at the moving cadence so a driver who begins tracking already in
+  // motion gets a fast first fix; the tick below relaxes it when stationary.
+  currentInterval = computeInterval(true, initialBattery.level, initialBattery.charging);
 
   const startInterval = () => {
     if (globalIntervalId) clearInterval(globalIntervalId);
@@ -259,8 +321,10 @@ async function startTrackingGlobal() {
       if (p) {
         sendPositionGlobal(p);
         checkGeofenceArrival(p);
+        const battery = await getBatteryInfoGlobal();
+        applyBatteryReading(battery.level, battery.charging);
         const isMoving = (p.speed || 0) > SPEED_THRESHOLD;
-        const desiredInterval = isMoving ? GPS_INTERVAL_MOVING : GPS_INTERVAL_IDLE;
+        const desiredInterval = computeInterval(isMoving, battery.level, battery.charging);
         if (desiredInterval !== currentInterval) {
           currentInterval = desiredInterval;
           startInterval();
@@ -273,7 +337,7 @@ async function startTrackingGlobal() {
 }
 
 async function stopTrackingGlobal() {
-  updateGlobalState({ isTracking: false, trackingStatus: 'idle' });
+  updateGlobalState({ isTracking: false, trackingStatus: 'idle', lowBattery: false });
   await AsyncStorage.setItem(GPS_ENABLED_KEY, 'false');
 
   if (globalIntervalId) {
@@ -340,6 +404,9 @@ export function useGpsTracking() {
     currentPosition: state.currentPosition,
     trackingStatus: state.trackingStatus,
     permissionGranted: state.permissionGranted,
+    batteryLevel: state.batteryLevel,
+    batteryCharging: state.batteryCharging,
+    lowBattery: state.lowBattery,
     startTracking,
     stopTracking,
     requestPermission,

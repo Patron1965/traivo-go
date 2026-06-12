@@ -66,12 +66,15 @@ export const Colors = {
   info: '#2A6496',
   get infoLight() { return _darkStore.isDark ? DarkColors.infoLight : '#A8CDE8'; },
 
-  // Surface colours — dark-mode aware
-  get background() { return _darkStore.isDark ? DarkColors.background : '#F7FAFC'; },
-  get surface() { return _darkStore.isDark ? DarkColors.surface : '#FFFFFF'; },
-  get surfaceElevated() { return _darkStore.isDark ? DarkColors.surfaceElevated : '#FFFFFF'; },
-  get card() { return _darkStore.isDark ? DarkColors.card : '#FFFFFF'; },
-  get cardElevated() { return _darkStore.isDark ? DarkColors.cardElevated : '#F7FAFC'; },
+  // Surface colours — dark-mode aware. In light mode we deliberately avoid pure
+  // white (#FFFFFF) on large surfaces to cut glare in bright cab/sunlight
+  // conditions: the app canvas uses a calm off-white and cards sit a touch
+  // lighter so elevation still reads.
+  get background() { return _darkStore.isDark ? DarkColors.background : '#EDF3F7'; },
+  get surface() { return _darkStore.isDark ? DarkColors.surface : '#F8FBFD'; },
+  get surfaceElevated() { return _darkStore.isDark ? DarkColors.surfaceElevated : '#F8FBFD'; },
+  get card() { return _darkStore.isDark ? DarkColors.card : '#F8FBFD'; },
+  get cardElevated() { return _darkStore.isDark ? DarkColors.cardElevated : '#F2F7FA'; },
 
   // Text colours
   get text() { return _darkStore.isDark ? DarkColors.text : '#1A202C'; },

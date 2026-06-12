@@ -139,8 +139,8 @@ const MOCK_ORDERS: any[] = [
     object: { id: 501, name: 'Sopstation Storgatan 15', address: 'Storgatan 15', latitude: 59.1955, longitude: 17.6253, what3words: 'fest.lampa.skog' },
     customer: { id: 201, name: 'BRF Sjöutsikten', customerNumber: 'KN-2201' },
     articles: [
-      { id: 1, name: 'Hushållsavfall 370L', articleNumber: 'ART-001', unit: 'st', quantity: 4, category: 'Avfall', isSeasonal: false },
-      { id: 2, name: 'Matavfall 140L', articleNumber: 'ART-002', unit: 'st', quantity: 2, category: 'Avfall', isSeasonal: false },
+      { id: 1, name: 'Hushållsavfall 370L', articleNumber: 'ART-001', unit: 'st', quantity: 4, category: 'Avfall', isSeasonal: false, reportingType: 'antal', reportingMetadataField: 'antal_tomda_karl', productionTimeMinutes: 5, productionTimeSource: 'article' },
+      { id: 2, name: 'Matavfall 140L', articleNumber: 'ART-002', unit: 'st', quantity: 2, category: 'Avfall', isSeasonal: false, reportingType: 'status', reportingMetadataField: 'matavfall_kvalitet', files: [{ name: 'Sorteringsguide matavfall.pdf', url: 'https://www.avfallsverige.se', type: 'application/pdf' }] },
     ],
     contacts: [
       { id: 1, name: 'Anna Karlsson', phone: '070-123 45 67', email: 'anna@brfsjoutsikten.se', role: 'Fastighetsskötare' },
@@ -201,8 +201,8 @@ const MOCK_ORDERS: any[] = [
     object: { id: 502, name: 'Soprum Nyköpingsvägen', address: 'Nyköpingsvägen 42', latitude: 59.1872, longitude: 17.6318 },
     customer: { id: 202, name: 'Telge Bostäder AB', customerNumber: 'KN-2202' },
     articles: [
-      { id: 3, name: 'Restavfall 660L', articleNumber: 'ART-003', unit: 'st', quantity: 2, category: 'Avfall', isSeasonal: false },
-      { id: 4, name: 'Kartong 660L', articleNumber: 'ART-004', unit: 'st', quantity: 1, category: 'Återvinning', isSeasonal: false },
+      { id: 3, name: 'Restavfall 660L', articleNumber: 'ART-003', unit: 'st', quantity: 2, category: 'Avfall', isSeasonal: false, reportingType: 'text', reportingMetadataField: 'restavfall_kommentar' },
+      { id: 4, name: 'Kartong 660L', articleNumber: 'ART-004', unit: 'st', quantity: 1, category: 'Återvinning', isSeasonal: false, reportingType: 'fotogalleri', reportingMetadataField: 'kartong_bilder' },
     ],
     contacts: [
       { id: 2, name: 'Lars Svensson', phone: '073-456 78 90', role: 'Driftansvarig' },
@@ -257,8 +257,8 @@ const MOCK_ORDERS: any[] = [
     object: { id: 503, name: 'AstraZeneca Leveransentré', address: 'Forskargatan 18', latitude: 59.1783, longitude: 17.6456, what3words: 'böcker.glas.rikt' },
     customer: { id: 203, name: 'AstraZeneca Södertälje', customerNumber: 'KN-2203' },
     articles: [
-      { id: 5, name: 'Byggavfall container 8m³', articleNumber: 'ART-005', unit: 'st', quantity: 1, category: 'Bygg', isSeasonal: false },
-      { id: 6, name: 'Verksamhetsavfall 1100L', articleNumber: 'ART-006', unit: 'st', quantity: 3, category: 'Avfall', isSeasonal: false },
+      { id: 5, name: 'Byggavfall container 8m³', articleNumber: 'ART-005', unit: 'st', quantity: 1, category: 'Bygg', isSeasonal: false, reportingType: 'foto', reportingMetadataField: 'container_skick_foto', shouldBeReturned: true, productionTimeMinutes: 30, productionTimeSource: 'resource', files: [{ name: 'Hanteringsinstruktion container.pdf', url: 'https://www.avfallsverige.se', type: 'application/pdf' }] },
+      { id: 6, name: 'Verksamhetsavfall 1100L', articleNumber: 'ART-006', unit: 'st', quantity: 3, category: 'Avfall', isSeasonal: false, reportingType: 'antal', reportingMetadataField: 'antal_tommningar' },
     ],
     contacts: [
       { id: 3, name: 'Maria Berg', phone: '08-553 260 00', email: 'maria.berg@astrazeneca.com', role: 'Miljösamordnare' },

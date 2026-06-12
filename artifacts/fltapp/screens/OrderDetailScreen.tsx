@@ -2,8 +2,9 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View, ScrollView, Pressable, StyleSheet, Linking, Platform,
-  TextInput, ActivityIndicator, Modal
+  TextInput, ActivityIndicator, Modal, Image
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,8 +21,8 @@ import { openMapNavigation } from '../lib/navigation-links';
 import { formatPrice, formatDuration as formatEstimatedDuration } from '../lib/format';
 import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
-import type { Order, OrderStatus, TimeRestriction, SubStep, OrderNote, ImpossibleReason, FrozenPrice, BomChecklistGroup, BomChecklistComponent, DependencyStatus } from '../types';
-import { TIME_RESTRICTION_LABELS, ORDER_STATUS_SEQUENCE, IMPOSSIBLE_REASONS } from '../types';
+import type { Order, OrderStatus, TimeRestriction, SubStep, OrderNote, ImpossibleReason, FrozenPrice, BomChecklistGroup, BomChecklistComponent, DependencyStatus, Article } from '../types';
+import { TIME_RESTRICTION_LABELS, ORDER_STATUS_SEQUENCE, IMPOSSIBLE_REASONS, ARTICLE_REPORTING_STATUS_OPTIONS } from '../types';
 
 interface TimeEntry {
   id: number;
@@ -613,6 +614,82 @@ export function OrderDetailScreen({ route, navigation }: any) {
     },
   });
 
+  // Per-article field reporting (spec §4): the captured value per article id.
+  const [articleReports, setArticleReports] = useState<Record<string, any>>({});
+  const [articleReportSaved, setArticleReportSaved] = useState(false);
+
+  useEffect(() => {
+    const articles = order?.articles;
+    if (!articles?.length) return;
+    const meta = (order as any)?.metadata;
+    if (!meta) return;
+    const seed: Record<string, any> = {};
+    for (const a of articles) {
+      const field = a.reportingMetadataField;
+      if (field && meta[field] != null) seed[String(a.id)] = meta[field];
+    }
+    if (Object.keys(seed).length) setArticleReports(prev => ({ ...seed, ...prev }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.id]);
+
+  const articleReportMutation = useMutation({
+    mutationFn: (reports: any[]) =>
+      apiRequest('POST', `/api/mobile/orders/${orderId}/article-report`, { reports }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/mobile/v2/orders/${orderId}`] });
+      setArticleReportSaved(true);
+      triggerNotification(NotificationFeedbackType.Success);
+      setTimeout(() => setArticleReportSaved(false), 2500);
+    },
+    onError: () => triggerNotification(NotificationFeedbackType.Error),
+  });
+
+  function setArticleReport(articleId: string | number, value: any) {
+    setArticleReports(prev => ({ ...prev, [String(articleId)]: value }));
+  }
+
+  async function captureArticlePhoto(articleId: string | number, multiple: boolean) {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') return;
+    // Capture as compressed base64 (quality 0.7) and store a self-contained
+    // data URI — matching InspectionScreen/ReportDeviationScreen. A local
+    // file:// URI is device-only and meaningless once written to backend metadata.
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.7, allowsEditing: false, base64: true });
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      const value = asset.base64
+        ? `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`
+        : asset.uri;
+      setArticleReports(prev => {
+        const key = String(articleId);
+        if (multiple) {
+          const existing = Array.isArray(prev[key]) ? prev[key] : [];
+          return { ...prev, [key]: [...existing, value] };
+        }
+        return { ...prev, [key]: value };
+      });
+      triggerNotification(NotificationFeedbackType.Success);
+    }
+  }
+
+  function saveArticleReports() {
+    const articles = order?.articles || [];
+    const reports = articles
+      .filter(a => {
+        const v = articleReports[String(a.id)];
+        return a.reportingType && v != null && v !== '' && !(Array.isArray(v) && v.length === 0);
+      })
+      .map(a => ({
+        articleId: a.id,
+        articleName: a.name,
+        reportingType: a.reportingType,
+        reportingMetadataField: a.reportingMetadataField,
+        value: articleReports[String(a.id)],
+      }));
+    if (!reports.length) return;
+    articleReportMutation.mutate(reports);
+  }
+
   function getNextStatus(current: OrderStatus): OrderStatus | null {
     const normalized = normalizeStatus(current);
     if (isFieldDriverFlow(normalized)) {
@@ -811,6 +888,127 @@ export function OrderDetailScreen({ route, navigation }: any) {
   const nextStatus = getNextStatus(order.status);
   const isFinished = order.status === 'completed' || order.status === 'cancelled' || order.status === 'failed'
     || order.status === 'utford' || order.status === 'avslutad' || order.status === 'fakturerad' || order.status === 'impossible';
+  // Field reporting inputs are editable only while the order is being executed.
+  const isReportingActive = order.status === 'on_site' || order.status === 'in_progress' || order.status === 'paborjad';
+  const hasReportableArticles = (order.articles || []).some(a => !!a.reportingType);
+
+  function renderReportedValue(article: Article, value: any) {
+    if (article.reportingType === 'foto' && typeof value === 'string') {
+      return <Image source={{ uri: value }} style={styles.reportPhoto} />;
+    }
+    if (article.reportingType === 'fotogalleri' && Array.isArray(value)) {
+      return (
+        <View style={styles.photoGallery}>
+          {value.map((uri: string, i: number) => <Image key={i} source={{ uri }} style={styles.reportThumb} />)}
+        </View>
+      );
+    }
+    const display = article.reportingType === 'antal' ? `${value} ${article.unit ?? ''}`.trim() : String(value);
+    return <ThemedText variant="body">{display}</ThemedText>;
+  }
+
+  function renderArticleReportingInput(article: Article) {
+    const key = String(article.id);
+    const value = articleReports[key];
+
+    if (!isReportingActive) {
+      const empty = value == null || value === '' || (Array.isArray(value) && value.length === 0);
+      if (empty) return null;
+      return (
+        <View style={styles.reportingBlock}>
+          <ThemedText variant="caption" color={Colors.textMuted}>Rapporterat</ThemedText>
+          {renderReportedValue(article, value)}
+        </View>
+      );
+    }
+
+    switch (article.reportingType) {
+      case 'antal':
+        return (
+          <View style={styles.reportingBlock}>
+            <ThemedText variant="caption" color={Colors.textSecondary}>Rapportera antal</ThemedText>
+            <TextInput
+              style={styles.reportInput}
+              keyboardType="number-pad"
+              value={value != null ? String(value) : ''}
+              onChangeText={t => setArticleReport(article.id, t.replace(/[^0-9]/g, ''))}
+              placeholder="0"
+              placeholderTextColor={Colors.textMuted}
+              testID={`input-article-antal-${article.id}`}
+            />
+          </View>
+        );
+      case 'text':
+        return (
+          <View style={styles.reportingBlock}>
+            <ThemedText variant="caption" color={Colors.textSecondary}>Kommentar</ThemedText>
+            <TextInput
+              style={[styles.reportInput, styles.reportInputMultiline]}
+              multiline
+              value={value != null ? String(value) : ''}
+              onChangeText={t => setArticleReport(article.id, t)}
+              placeholder="Skriv en kommentar…"
+              placeholderTextColor={Colors.textMuted}
+              testID={`input-article-text-${article.id}`}
+            />
+          </View>
+        );
+      case 'status':
+        return (
+          <View style={styles.reportingBlock}>
+            <ThemedText variant="caption" color={Colors.textSecondary}>Status</ThemedText>
+            <View style={styles.statusOptions}>
+              {ARTICLE_REPORTING_STATUS_OPTIONS.map(opt => {
+                const selected = value === opt;
+                return (
+                  <Pressable
+                    key={opt}
+                    style={[styles.statusOption, selected && styles.statusOptionSelected]}
+                    onPress={() => { triggerImpact(ImpactFeedbackStyle.Light); setArticleReport(article.id, opt); }}
+                    testID={`option-article-status-${article.id}-${opt}`}
+                  >
+                    <ThemedText variant="caption" color={selected ? Colors.textInverse : Colors.textSecondary}>
+                      {opt}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        );
+      case 'foto':
+        return (
+          <View style={styles.reportingBlock}>
+            {typeof value === 'string' && value ? (
+              <Image source={{ uri: value }} style={styles.reportPhoto} />
+            ) : null}
+            <Pressable style={styles.photoButton} onPress={() => captureArticlePhoto(article.id, false)} testID={`button-article-foto-${article.id}`}>
+              <Feather name="camera" size={14} color={Colors.primary} />
+              <ThemedText variant="caption" color={Colors.primary}>{value ? 'Ta nytt foto' : 'Ta foto'}</ThemedText>
+            </Pressable>
+          </View>
+        );
+      case 'fotogalleri': {
+        const photos: string[] = Array.isArray(value) ? value : [];
+        return (
+          <View style={styles.reportingBlock}>
+            {photos.length > 0 ? (
+              <View style={styles.photoGallery}>
+                {photos.map((uri, i) => <Image key={i} source={{ uri }} style={styles.reportThumb} />)}
+              </View>
+            ) : null}
+            <Pressable style={styles.photoButton} onPress={() => captureArticlePhoto(article.id, true)} testID={`button-article-fotogalleri-${article.id}`}>
+              <Feather name="camera" size={14} color={Colors.primary} />
+              <ThemedText variant="caption" color={Colors.primary}>Lägg till foto</ThemedText>
+            </Pressable>
+          </View>
+        );
+      }
+      default:
+        return null;
+    }
+  }
+
   const activeRestrictions = order.timeRestrictions?.filter(r => r.isActive) || [];
   const subSteps = order.subSteps || [];
   const completedSteps = subSteps.filter(s => s.completed).length;
@@ -1258,21 +1456,76 @@ export function OrderDetailScreen({ route, navigation }: any) {
           <Card>
             <ThemedText variant="label" style={styles.sectionLabel}>Artiklar</ThemedText>
             {order.articles.map(article => (
-              <View key={article.id} style={styles.articleRow}>
-                <View style={styles.articleDot} />
-                <ThemedText variant="body" style={styles.articleName}>
-                  {article.name}
-                </ThemedText>
-                {article.resolvedPrice != null && article.resolvedPrice > 0 ? (
-                  <ThemedText variant="caption" color={Colors.textMuted} style={{ marginRight: Spacing.sm }}>
-                    {formatPrice(article.resolvedPrice)}
+              <View key={article.id} style={styles.articleItem}>
+                <View style={styles.articleRow}>
+                  <View style={styles.articleDot} />
+                  <ThemedText variant="body" style={styles.articleName}>
+                    {article.name}
                   </ThemedText>
+                  {article.resolvedPrice != null && article.resolvedPrice > 0 ? (
+                    <ThemedText variant="caption" color={Colors.textMuted} style={{ marginRight: Spacing.sm }}>
+                      {formatPrice(article.resolvedPrice)}
+                    </ThemedText>
+                  ) : null}
+                  <ThemedText variant="body" color={Colors.textSecondary}>
+                    {article.quantity} {article.unit}
+                  </ThemedText>
+                </View>
+
+                {article.shouldBeReturned || article.productionTimeMinutes ? (
+                  <View style={styles.articleMetaRow}>
+                    {article.shouldBeReturned ? (
+                      <View style={styles.returnBadge}>
+                        <Feather name="corner-up-left" size={11} color={Colors.warning} />
+                        <ThemedText variant="caption" color={Colors.warning}>Ta tillbaka / pant</ThemedText>
+                      </View>
+                    ) : null}
+                    {article.productionTimeMinutes ? (
+                      <ThemedText variant="caption" color={Colors.textMuted}>
+                        Prod.tid: {article.productionTimeMinutes} min
+                      </ThemedText>
+                    ) : null}
+                  </View>
                 ) : null}
-                <ThemedText variant="body" color={Colors.textSecondary}>
-                  {article.quantity} {article.unit}
-                </ThemedText>
+
+                {article.files && article.files.length > 0 ? (
+                  <View style={styles.articleFiles}>
+                    {article.files.map((file, i) => (
+                      <Pressable
+                        key={i}
+                        style={styles.fileChip}
+                        onPress={() => { triggerImpact(ImpactFeedbackStyle.Light); Linking.openURL(file.url).catch(() => {}); }}
+                        testID={`button-article-file-${article.id}-${i}`}
+                      >
+                        <Feather name="paperclip" size={12} color={Colors.primary} />
+                        <ThemedText variant="caption" color={Colors.primary}>{file.name}</ThemedText>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+
+                {article.reportingType ? renderArticleReportingInput(article) : null}
               </View>
             ))}
+            {isReportingActive && hasReportableArticles ? (
+              <Pressable
+                style={[styles.saveReportButton, articleReportMutation.isPending && { opacity: 0.6 }]}
+                onPress={saveArticleReports}
+                disabled={articleReportMutation.isPending}
+                testID="button-save-article-report"
+              >
+                {articleReportMutation.isPending ? (
+                  <ActivityIndicator size="small" color={Colors.textInverse} />
+                ) : (
+                  <>
+                    <Feather name={articleReportSaved ? 'check' : 'save'} size={16} color={Colors.textInverse} />
+                    <ThemedText variant="label" color={Colors.textInverse}>
+                      {articleReportSaved ? 'Sparat' : 'Spara fältrapport'}
+                    </ThemedText>
+                  </>
+                )}
+              </Pressable>
+            ) : null}
             {order.cachedValue != null && order.cachedValue > 0 ? (
               <View style={styles.orderValueRow}>
                 <ThemedText variant="label" color={Colors.textSecondary}>Ordervärde</ThemedText>
@@ -1971,13 +2224,127 @@ const createOrderDetailStyles = () => StyleSheet.create({
     textDecorationLine: 'line-through',
     color: Colors.textMuted,
   },
+  articleItem: {
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
   articleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.divider,
+  },
+  articleMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    marginTop: 4,
+    marginLeft: 14,
+  },
+  returnBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.warningLight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+  },
+  articleFiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginTop: 6,
+    marginLeft: 14,
+  },
+  fileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+  },
+  reportingBlock: {
+    marginTop: Spacing.sm,
+    marginLeft: 14,
+    gap: 6,
+  },
+  reportInput: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.surface,
+    color: Colors.text,
+    fontSize: FontSize.md,
+    fontFamily: 'Inter_400Regular',
+  },
+  reportInputMultiline: {
+    minHeight: 64,
+    textAlignVertical: 'top',
+  },
+  statusOptions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  statusOption: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  statusOptionSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  photoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.surface,
+  },
+  reportPhoto: {
+    width: '100%',
+    height: 160,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  photoGallery: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+  },
+  reportThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  saveReportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.primary,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginTop: Spacing.md,
   },
   articleDot: {
     width: 6,
