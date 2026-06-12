@@ -270,7 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, 50);
       });
     }
-    const body: any = email && pin ? { email, pin } : pin ? { pin } : { username, password };
+    const body: any = email && pin ? { email, pin } : { username, password };
     const data = await apiRequest('POST', '/api/mobile/login', body);
     const resource = data.resource || data.user;
     if (resource?.role && !isRoleAllowed(resource.role)) {

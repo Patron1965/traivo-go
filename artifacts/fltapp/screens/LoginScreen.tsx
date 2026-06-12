@@ -21,22 +21,16 @@ import { apiRequest } from '../lib/query-client';
 
 const FALLBACK_LOGO = require('../assets/traivo-logo.png');
 
-type LoginMode = 'pin' | 'email_pin' | 'credentials';
-
 export function LoginScreen() {
   const styles = useThemedStyles(createLoginStyles);
   const insets = useSafeAreaInsets();
   const { login } = useAuth();
   const { branding } = useBranding();
   const themeColors = useThemeColors();
-  const [mode, setMode] = useState<LoginMode>('pin');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
   const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -46,6 +40,7 @@ export function LoginScreen() {
   const [biometricTriggering, setBiometricTriggering] = useState(false);
   const [showBiometricPrompt, setShowBiometricPrompt] = useState(false);
   const pendingPinRef = useRef<string>('');
+  const pendingEmailRef = useRef<string>('');
 
   function startRateLimitCooldown(seconds = 60) {
     setRateLimited(true);
@@ -81,7 +76,8 @@ export function LoginScreen() {
           if (!hasHardware || !isEnrolled) return;
           setBiometricAvailable(true);
           const savedPin = await SecureStore.getItemAsync('saved_pin');
-          if (!savedPin || cancelled) return;
+          const savedEmail = await SecureStore.getItemAsync('saved_email');
+          if (!savedPin || !savedEmail || cancelled) return;
           setBiometricTriggering(true);
           const result = await LocalAuthentication.authenticateAsync({
             promptMessage: 'Logga in med biometri',
@@ -91,7 +87,7 @@ export function LoginScreen() {
           if (cancelled) return;
           if (result.success) {
             try {
-              await login('', '', savedPin);
+              await login('', '', savedPin, savedEmail);
             } catch {
               setBiometricTriggering(false);
             }
@@ -117,9 +113,10 @@ export function LoginScreen() {
       const LocalAuthentication = await import('expo-local-authentication');
       const SecureStore = await import('expo-secure-store');
       const savedPin = await SecureStore.getItemAsync('saved_pin');
-      if (!savedPin) {
+      const savedEmail = await SecureStore.getItemAsync('saved_email');
+      if (!savedPin || !savedEmail) {
         setBiometricTriggering(false);
-        setError('Ingen sparad PIN. Logga in med PIN-kod.');
+        setError('Ingen sparad inloggning. Logga in med e-post och PIN-kod.');
         return;
       }
       const result = await LocalAuthentication.authenticateAsync({
@@ -128,7 +125,7 @@ export function LoginScreen() {
         fallbackLabel: 'Använd PIN',
       });
       if (result.success) {
-        await login('', '', savedPin);
+        await login('', '', savedPin, savedEmail);
       } else {
         setBiometricTriggering(false);
       }
@@ -142,11 +139,12 @@ export function LoginScreen() {
     setShowBiometricPrompt(false);
     setIsLoading(true);
     try {
-      await login('', '', pendingPinRef.current);
+      await login('', '', pendingPinRef.current, pendingEmailRef.current);
       const SecureStore = await import('expo-secure-store');
       await SecureStore.setItemAsync('saved_pin', pendingPinRef.current);
+      await SecureStore.setItemAsync('saved_email', pendingEmailRef.current);
     } catch (e: any) {
-      setError(e?.message || 'Inloggningen misslyckades. Kontrollera PIN-koden och försök igen.');
+      setError(e?.message || 'Inloggningen misslyckades. Kontrollera uppgifterna och försök igen.');
       setIsLoading(false);
     }
   }
@@ -155,7 +153,7 @@ export function LoginScreen() {
     setShowBiometricPrompt(false);
     setIsLoading(true);
     try {
-      await login('', '', pendingPinRef.current);
+      await login('', '', pendingPinRef.current, pendingEmailRef.current);
     } catch (e: any) {
       setError(e?.message || 'Inloggningen misslyckades.');
     } finally {
@@ -164,46 +162,29 @@ export function LoginScreen() {
   }
 
   async function handleLogin() {
-    if (mode === 'pin') {
-      if (!pin.trim() || pin.length < 4) {
-        setError('Ange en giltig PIN-kod (4-6 siffror)');
-        return;
-      }
-    } else if (mode === 'email_pin') {
-      if (!email.trim()) {
-        setError('Ange din e-postadress');
-        return;
-      }
-      if (!pin.trim() || pin.length < 4) {
-        setError('Ange en giltig PIN-kod (4-6 siffror)');
-        return;
-      }
-    } else {
-      if (!username.trim() || !password.trim()) {
-        setError('Ange användarnamn och lösenord');
-        return;
-      }
+    if (!email.trim()) {
+      setError('Ange din e-postadress');
+      return;
+    }
+    if (!pin.trim() || pin.length < 4) {
+      setError('Ange en giltig PIN-kod (4-6 siffror)');
+      return;
     }
     setIsLoading(true);
     setError('');
     try {
-      if (mode === 'pin' && biometricAvailable && Platform.OS !== 'web') {
+      if (biometricAvailable && Platform.OS !== 'web') {
         const SecureStore = await import('expo-secure-store');
         const alreadySaved = await SecureStore.getItemAsync('saved_pin');
         if (!alreadySaved) {
           pendingPinRef.current = pin.trim();
+          pendingEmailRef.current = email.trim();
           setIsLoading(false);
           setShowBiometricPrompt(true);
           return;
         }
-        await login('', '', pin.trim());
-      } else if (mode === 'pin') {
-        await login('', '', pin.trim());
-      } else if (mode === 'email_pin') {
-        await login('', '', pin.trim(), email.trim());
-      } else {
-        await login(username.trim(), password.trim());
       }
+      await login('', '', pin.trim(), email.trim());
     } catch (e: any) {
       if (e?.status === 429) {
         setError(e.message || 'För många inloggningsförsök. Försök igen om 15 minuter.');
@@ -214,16 +195,6 @@ export function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
-
-  function switchMode(newMode: LoginMode) {
-    if (mode === newMode) return;
-    setMode(newMode);
-    setError('');
-    setPin('');
-    setUsername('');
-    setPassword('');
-    setEmail('');
   }
 
   return (
@@ -256,146 +227,41 @@ export function LoginScreen() {
           </ThemedText>
         </View>
 
-        <View style={styles.modeToggle}>
-          <Pressable
-            style={[styles.modeTab, mode === 'pin' ? styles.modeTabActive : null]}
-            onPress={() => switchMode('pin')}
-            testID="button-mode-pin"
-          >
-            <Feather name="hash" size={16} color={mode === 'pin' ? Colors.primary : 'rgba(255,255,255,0.6)'} />
-            <ThemedText
-              variant="caption"
-              color={mode === 'pin' ? Colors.primary : 'rgba(255,255,255,0.6)'}
-              style={styles.modeTabText}
-            >
-              PIN
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            style={[styles.modeTab, mode === 'email_pin' ? styles.modeTabActive : null]}
-            onPress={() => switchMode('email_pin')}
-            testID="button-mode-email-pin"
-          >
-            <Feather name="mail" size={16} color={mode === 'email_pin' ? Colors.primary : 'rgba(255,255,255,0.6)'} />
-            <ThemedText
-              variant="caption"
-              color={mode === 'email_pin' ? Colors.primary : 'rgba(255,255,255,0.6)'}
-              style={styles.modeTabText}
-            >
-              E-post
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            style={[styles.modeTab, mode === 'credentials' ? styles.modeTabActive : null]}
-            onPress={() => switchMode('credentials')}
-            testID="button-mode-credentials"
-          >
-            <Feather name="user" size={16} color={mode === 'credentials' ? Colors.primary : 'rgba(255,255,255,0.6)'} />
-            <ThemedText
-              variant="caption"
-              color={mode === 'credentials' ? Colors.primary : 'rgba(255,255,255,0.6)'}
-              style={styles.modeTabText}
-            >
-              Konto
-            </ThemedText>
-          </Pressable>
-        </View>
-
         <View style={styles.form}>
-          {mode === 'pin' ? (
-            <View style={styles.pinSection}>
-              <ThemedText variant="body" color="rgba(255,255,255,0.8)" style={styles.pinLabel}>
-                Ange din PIN-kod
-              </ThemedText>
-              <View style={styles.inputContainer}>
-                <Feather name="hash" size={20} color={Colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, styles.pinInput]}
-                  placeholder="- - - -"
-                  placeholderTextColor={Colors.textMuted}
-                  value={pin}
-                  onChangeText={(text) => setPin(text.replace(/[^0-9]/g, '').slice(0, 6))}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  secureTextEntry
-                  textAlign="center"
-                  testID="input-pin"
-                />
-              </View>
+          <ThemedText variant="body" color="rgba(255,255,255,0.8)" style={styles.pinLabel}>
+            Logga in med e-post och PIN-kod
+          </ThemedText>
+          <View style={styles.emailPinSection}>
+            <View style={styles.inputContainer}>
+              <Feather name="mail" size={20} color={Colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="E-postadress"
+                placeholderTextColor={Colors.textMuted}
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                testID="input-email"
+              />
             </View>
-          ) : mode === 'email_pin' ? (
-            <View style={styles.emailPinSection}>
-              <View style={styles.inputContainer}>
-                <Feather name="mail" size={20} color={Colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="E-postadress"
-                  placeholderTextColor={Colors.textMuted}
-                  value={email}
-                  onChangeText={setEmail}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  testID="input-email"
-                />
-              </View>
-              <View style={styles.inputContainer}>
-                <Feather name="hash" size={20} color={Colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={[styles.input, styles.pinInput]}
-                  placeholder="PIN-kod"
-                  placeholderTextColor={Colors.textMuted}
-                  value={pin}
-                  onChangeText={(text) => setPin(text.replace(/[^0-9]/g, '').slice(0, 6))}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  secureTextEntry
-                  textAlign="center"
-                  testID="input-email-pin"
-                />
-              </View>
+            <View style={styles.inputContainer}>
+              <Feather name="hash" size={20} color={Colors.textMuted} style={styles.inputIcon} />
+              <TextInput
+                style={[styles.input, styles.pinInput]}
+                placeholder="PIN-kod"
+                placeholderTextColor={Colors.textMuted}
+                value={pin}
+                onChangeText={(text) => setPin(text.replace(/[^0-9]/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                secureTextEntry
+                textAlign="center"
+                testID="input-email-pin"
+              />
             </View>
-          ) : (
-            <>
-              <View style={styles.inputContainer}>
-                <Feather name="user" size={20} color={Colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Användarnamn"
-                  placeholderTextColor={Colors.textMuted}
-                  value={username}
-                  onChangeText={setUsername}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  testID="input-username"
-                />
-              </View>
-
-              <View style={styles.inputContainer}>
-                <Feather name="lock" size={20} color={Colors.textMuted} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Lösenord"
-                  placeholderTextColor={Colors.textMuted}
-                  value={password}
-                  onChangeText={setPassword}
-                  secureTextEntry={!showPassword}
-                  testID="input-password"
-                />
-                <Pressable
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.eyeButton}
-                  testID="button-toggle-password"
-                >
-                  <Feather
-                    name={showPassword ? 'eye-off' : 'eye'}
-                    size={20}
-                    color={Colors.textMuted}
-                  />
-                </Pressable>
-              </View>
-            </>
-          )}
+          </View>
 
           {error ? (
             <View style={[styles.errorContainer, rateLimited ? styles.rateLimitContainer : null]}>
@@ -444,7 +310,7 @@ export function LoginScreen() {
             )}
           </Pressable>
 
-          {biometricAvailable && mode === 'pin' && !biometricTriggering ? (
+          {biometricAvailable && !biometricTriggering ? (
             <Pressable
               style={styles.biometricButton}
               onPress={triggerBiometricLogin}
@@ -545,34 +411,8 @@ const createLoginStyles = () => StyleSheet.create({
     height: 56,
     marginBottom: Spacing.lg,
   },
-  modeToggle: {
-    flexDirection: 'row',
-    marginBottom: Spacing.xl,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: BorderRadius.lg,
-    padding: 4,
-  },
-  modeTab: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-  },
-  modeTabActive: {
-    backgroundColor: Colors.surface,
-  },
-  modeTabText: {
-    fontSize: FontSize.sm,
-  },
   form: {
     gap: Spacing.lg,
-  },
-  pinSection: {
-    alignItems: 'center',
-    gap: Spacing.md,
   },
   emailPinSection: {
     gap: Spacing.md,
@@ -601,9 +441,6 @@ const createLoginStyles = () => StyleSheet.create({
     fontSize: FontSize.lg,
     fontFamily: 'Inter_400Regular',
     color: Colors.text,
-  },
-  eyeButton: {
-    padding: Spacing.sm,
   },
   errorContainer: {
     flexDirection: 'row',

@@ -2,3 +2,4 @@
 - [drizzle-kit push in non-TTY environments](drizzle-push-no-tty.md) — push/push-force both fail non-interactively when schema requires truncation; use the ensure-tables script instead.
 - [Mobile endpoint renames](mobile-endpoint-renames.md) — renaming an /api/mobile/* endpoint needs coordinated edits across app + mock or dev/live silently diverge.
 - [Article field-report endpoint](article-report-endpoint.md) — Traivo One has no documented article/metadata-write endpoint in our spec; Go uses an invented mobile path, mock-real + live best-effort.
+- [Traivo Go login method](login-method.md) — login is single email+PIN only (no PIN-only/username UI); biometric re-login needs BOTH saved_email + saved_pin; keep dead username/password branch for Traivo One compat.
