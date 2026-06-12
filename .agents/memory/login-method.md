@@ -24,6 +24,10 @@ Traivo One's two accepted shapes — do not delete it without a reason.
 
 **Biometric re-login contract:** SecureStore must hold BOTH `saved_email` and `saved_pin`.
 All biometric paths (mount auto-login, manual trigger) require BOTH before calling
-`login('', '', savedPin, savedEmail)`. Storing only one (legacy users with just `saved_pin`)
-means no biometric auto-login — they re-login once with email+PIN and re-enable. When enabling
-biometric, store both keys together.
+`login('', '', savedPin, savedEmail)`. The enable-biometric prompt only shows when NEITHER
+key is stored. When biometric was already enabled (either key present), a successful manual
+email+PIN login refreshes BOTH keys — this self-heals legacy state (users with only
+`saved_pin` from the old PIN-only flow get `saved_email` written automatically on their next
+manual login, restoring biometric with no explicit re-enable) and keeps stored credentials
+fresh after a PIN change. Never gate the enable-prompt on `saved_pin` alone — that re-creates
+the lockout for partial-state users.

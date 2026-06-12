@@ -175,14 +175,20 @@ export function LoginScreen() {
     try {
       if (biometricAvailable && Platform.OS !== 'web') {
         const SecureStore = await import('expo-secure-store');
-        const alreadySaved = await SecureStore.getItemAsync('saved_pin');
-        if (!alreadySaved) {
+        const savedPin = await SecureStore.getItemAsync('saved_pin');
+        const savedEmail = await SecureStore.getItemAsync('saved_email');
+        const biometricEnabled = !!(savedPin || savedEmail);
+        if (!biometricEnabled) {
           pendingPinRef.current = pin.trim();
           pendingEmailRef.current = email.trim();
           setIsLoading(false);
           setShowBiometricPrompt(true);
           return;
         }
+        await login('', '', pin.trim(), email.trim());
+        await SecureStore.setItemAsync('saved_pin', pin.trim());
+        await SecureStore.setItemAsync('saved_email', email.trim());
+        return;
       }
       await login('', '', pin.trim(), email.trim());
     } catch (e: any) {
