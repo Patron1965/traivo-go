@@ -20,7 +20,7 @@ import { Colors, Spacing, FontSize, BorderRadius, Shadows } from '../constants/t
 import { apiRequest } from '../lib/query-client';
 import { getCredentials } from '../lib/secure-session';
 
-const FALLBACK_LOGO = require('../assets/traivo-logo.png');
+const FALLBACK_LOGO = require('../assets/traivo-mark.png');
 
 export function LoginScreen() {
   const styles = useThemedStyles(createLoginStyles);
@@ -200,8 +200,11 @@ export function LoginScreen() {
               defaultSource={FALLBACK_LOGO}
             />
           </View>
-          <ThemedText variant="label" color="rgba(255,255,255,0.75)" style={styles.brandLine}>
-            {branding.companyName} Field Service
+          <ThemedText variant="heading" color="#ffffff" style={styles.brandName}>
+            {branding.companyName}
+          </ThemedText>
+          <ThemedText variant="label" color="rgba(255,255,255,0.7)" style={styles.brandLine}>
+            Field Service
           </ThemedText>
         </View>
 
@@ -405,11 +408,18 @@ const createLoginStyles = () => StyleSheet.create({
     opacity: 0.16,
   },
   logoImage: {
-    width: 210,
-    height: 60,
+    width: 116,
+    height: 98,
+  },
+  brandName: {
+    textAlign: 'center',
+    letterSpacing: 0.5,
   },
   brandLine: {
     textAlign: 'center',
+    marginTop: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 1.5,
   },
   card: {
     backgroundColor: Colors.surface,
