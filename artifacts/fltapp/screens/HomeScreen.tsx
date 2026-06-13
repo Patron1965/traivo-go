@@ -87,8 +87,11 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   const [slaBannerOrder, setSlaBannerOrder] = useState<{ orderId: string; orderNumber?: string } | null>(null);
   const { addHandler } = useWebSocket(user?.resourceId, user?.teamId);
   useEffect(() => {
-    return addHandler('sla_risk_critical', (data: any) => {
-      if (data?.orderId) setSlaBannerOrder({ orderId: data.orderId, orderNumber: data.orderNumber });
+    return addHandler((event) => {
+      if (event.type === 'sla_risk_critical') {
+        const data = event.data;
+        if (data?.orderId) setSlaBannerOrder({ orderId: String(data.orderId), orderNumber: data.orderNumber });
+      }
     });
   }, [addHandler]);
 
@@ -136,7 +139,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
       GEOFENCE_STATUSES.has(nextOrder.status)
     ) {
       setNextOrderGeofence({
-        orderId: nextOrder.id,
+        orderId: String(nextOrder.id),
         lat: nextOrder.latitude,
         lng: nextOrder.longitude,
         address: nextOrder.address || nextOrder.customerName || '',
@@ -466,6 +469,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
         setOfflineQuickActions={voice.setOfflineQuickActions}
         silenceTimerRef={voice.silenceTimerRef}
         HELP_TEXT={voice.HELP_TEXT}
+        tabBarHeight={tabBarHeight}
       />
     </View>
   );

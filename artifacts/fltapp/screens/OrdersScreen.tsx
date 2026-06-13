@@ -840,7 +840,7 @@ export function OrdersScreen({ navigation }: any) {
           testID="button-date-today"
         >
           <Feather name="calendar" size={16} color={isToday ? Colors.primary : Colors.textSecondary} />
-          <ThemedText variant="subtitle" color={isToday ? Colors.primary : Colors.text} style={{ fontWeight: '700' }}>
+          <ThemedText variant="subheading" color={isToday ? Colors.primary : Colors.text} style={{ fontWeight: '700' }}>
             {formatDateLabel(selectedDate)}
           </ThemedText>
           {!isToday ? (

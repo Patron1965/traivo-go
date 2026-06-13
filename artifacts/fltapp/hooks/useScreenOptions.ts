@@ -18,7 +18,7 @@ export function useScreenOptions(options?: Options): NativeStackNavigationOption
     },
     headerShadowVisible: !transparent,
     headerTransparent: transparent,
-    headerBackTitleVisible: false,
+    headerBackButtonDisplayMode: 'minimal',
     contentStyle: {
       backgroundColor: Colors.background,
     },

@@ -110,6 +110,7 @@ const cs = StyleSheet.create({
   card: { marginBottom: Spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.md, paddingVertical: Spacing.md, gap: Spacing.sm },
   title: { flex: 1, fontWeight: '600' },
+  badge: { marginRight: Spacing.xs },
   content: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
 });
 
@@ -228,7 +229,7 @@ export function DayReportScreen() {
             <View style={s.progressRow}>
               <ProgressCircle percentage={stats.percentage} />
               <View style={s.progressInfo}>
-                <ThemedText variant="subtitle" color={Colors.text} style={{ fontWeight: '700' }}>
+                <ThemedText variant="subheading" color={Colors.text} style={{ fontWeight: '700' }}>
                   {stats.finished.length} av {stats.total}
                 </ThemedText>
                 <ThemedText variant="caption" color={Colors.textSecondary}>uppdrag slutförda</ThemedText>

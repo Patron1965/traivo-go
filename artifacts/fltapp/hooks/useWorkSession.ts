@@ -44,7 +44,8 @@ export function useWorkSession() {
     refetchInterval: 60000,
   });
 
-  const session: WorkSession | null = sessionData?.session || null;
+  const session: WorkSession | null =
+    (sessionData as { session?: WorkSession | null } | undefined)?.session || null;
 
   useEffect(() => {
     if (session?.status === 'active' && session.startedAt) {

@@ -24,6 +24,7 @@ type WSEvent =
   | { type: 'position_update'; data: { resourceId: string | number; latitude: number; longitude: number; speed: number; status: string } }
   | { type: 'route:optimized'; data: { jobId: string; resourceId: string; timestamp: string } }
   | { type: 'route:reoptimizing'; data: { reason: string; resourceId: string } }
+  | { type: 'sla_risk_critical'; data: { orderId: string | number; orderNumber?: string } }
   | { type: 'job:urgent:assigned'; data: UrgentJobAssignment };
 
 type EventHandler = (event: WSEvent) => void;

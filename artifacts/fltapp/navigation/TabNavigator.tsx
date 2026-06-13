@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { StyleSheet, View, Platform, Image, Pressable } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import { useFocusEffect } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -59,7 +59,7 @@ export function TabNavigator() {
   return (
     <Tab.Navigator
       screenOptions={{
-        ...screenOptions,
+        ...(screenOptions as unknown as BottomTabNavigationOptions),
         tabBarStyle: styles.tabBar,
         tabBarActiveTintColor: themeColors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
@@ -67,7 +67,7 @@ export function TabNavigator() {
         tabBarItemStyle: styles.tabBarItem,
         headerRight: () => <HeaderRightButtons />,
         headerRightContainerStyle: { paddingRight: Spacing.md },
-        tabBarButton: (props) => (
+        tabBarButton: ({ ref, ...props }) => (
           <Pressable
             {...props}
             onPress={(e) => {

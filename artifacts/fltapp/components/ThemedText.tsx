@@ -1,14 +1,15 @@
 import React from 'react';
-import { Text, TextStyle, StyleSheet } from 'react-native';
+import { Text, TextStyle, StyleSheet, StyleProp, GestureResponderEvent } from 'react-native';
 import { Colors, FontSize } from '../constants/theme';
 
 interface ThemedTextProps {
   children: React.ReactNode;
-  style?: TextStyle | TextStyle[];
+  style?: StyleProp<TextStyle>;
   variant?: 'title' | 'heading' | 'subheading' | 'body' | 'caption' | 'label';
   color?: string;
   numberOfLines?: number;
   testID?: string;
+  onPress?: (event: GestureResponderEvent) => void;
 }
 
 export function ThemedText({
@@ -18,12 +19,14 @@ export function ThemedText({
   color,
   numberOfLines,
   testID,
+  onPress,
 }: ThemedTextProps) {
   return (
     <Text
       style={[styles[variant], color ? { color } : null, style]}
       numberOfLines={numberOfLines}
       testID={testID}
+      onPress={onPress}
     >
       {children}
     </Text>

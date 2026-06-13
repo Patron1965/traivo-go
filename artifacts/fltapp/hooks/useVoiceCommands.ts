@@ -16,6 +16,9 @@ interface UseVoiceCommandsArgs {
   queryClient: QueryClient;
 }
 
+type SpeechRecognition = any;
+type SpeechRecognitionEvent = any;
+
 const SILENCE_THRESHOLD = 0.01;
 const SILENCE_DURATION_MS = 1500;
 
@@ -552,13 +555,13 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
 
     try {
       if (Platform.OS === 'web') {
-        const recorder = voiceRecorderRef.current;
+        const recorder = voiceRecorderRef.current as MediaRecorder | null;
         voiceRecorderRef.current = null;
         if (recorder && recorder.state === 'recording') {
           recorder.stop();
         }
       } else {
-        const recording = voiceRecorderRef.current;
+        const recording = voiceRecorderRef.current as Audio.Recording | null;
         voiceRecorderRef.current = null;
         if (recording) {
           try {

@@ -136,7 +136,7 @@ export function RouteFeedbackScreen({ navigation }: any) {
         </ThemedText>
       ) : null}
 
-      <ThemedText variant="subtitle" style={styles.sectionTitle}>
+      <ThemedText variant="subheading" style={styles.sectionTitle}>
         Varför? (valfritt)
       </ThemedText>
       <View style={styles.reasonsGrid}>
@@ -166,7 +166,7 @@ export function RouteFeedbackScreen({ navigation }: any) {
         })}
       </View>
 
-      <ThemedText variant="subtitle" style={styles.sectionTitle}>
+      <ThemedText variant="subheading" style={styles.sectionTitle}>
         Kommentar (valfritt)
       </ThemedText>
       <TextInput

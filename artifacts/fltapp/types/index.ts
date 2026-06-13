@@ -397,6 +397,7 @@ export interface Resource {
   email?: string;
   vehicleRegNo?: string;
   resourceId?: string | number;
+  teamId?: string | number;
   homeLatitude?: number;
   homeLongitude?: number;
   competencies?: string[];

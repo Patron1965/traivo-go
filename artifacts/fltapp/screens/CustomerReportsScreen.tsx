@@ -389,7 +389,7 @@ const createCustomerReportsStyles = () => StyleSheet.create({
   },
   textArea: {
     backgroundColor: Colors.background, borderRadius: BorderRadius.md,
-    padding: Spacing.md, fontSize: FontSize.body, color: Colors.text,
+    padding: Spacing.md, fontSize: FontSize.md, color: Colors.text,
     minHeight: 100, borderWidth: 1, borderColor: Colors.textMuted + '30',
     fontFamily: 'Inter_400Regular',
   },
