@@ -6,7 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { useGpsTracking } from '../hooks/useGpsTracking';
-import { useSettings, MapApp } from '../lib/settings';
+import { useSettings, MapApp, AUTO_LOCK_OPTIONS } from '../lib/settings';
 import { usePreferences } from '../hooks/usePreferences';
 import { triggerHaptic } from '../utils/haptics';
 import { ThemedText } from '../components/ThemedText';
@@ -230,6 +230,47 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
               </Pressable>
             ))}
           </View>
+        </View>
+      </Card>
+
+      <ThemedText variant="caption" color={Colors.textSecondary} style={styles.sectionLabel}>
+        SÄKERHET
+      </ThemedText>
+      <Card style={styles.sectionCard}>
+        <View style={styles.autoLockHeader}>
+          <View style={[styles.iconCircle, { backgroundColor: Colors.dangerLight }]}>
+            <Feather name="lock" size={16} color={Colors.danger} />
+          </View>
+          <View style={styles.settingText}>
+            <ThemedText variant="body">Lås automatiskt</ThemedText>
+            <ThemedText variant="caption" color={Colors.textSecondary}>
+              Lås appen efter en stund i bakgrunden
+            </ThemedText>
+          </View>
+        </View>
+        <View style={styles.autoLockOptions}>
+          {AUTO_LOCK_OPTIONS.map((minutes) => (
+            <Pressable
+              key={minutes}
+              style={[
+                styles.autoLockButton,
+                settings.autoLockMinutes === minutes ? styles.autoLockButtonActive : null,
+              ]}
+              onPress={() => {
+                triggerHaptic('light');
+                updateSetting('autoLockMinutes', minutes);
+              }}
+              testID={`button-autolock-${minutes}`}
+            >
+              <ThemedText
+                variant="caption"
+                color={settings.autoLockMinutes === minutes ? Colors.primary : Colors.textSecondary}
+                style={settings.autoLockMinutes === minutes ? styles.autoLockLabelActive : undefined}
+              >
+                {minutes} min
+              </ThemedText>
+            </Pressable>
+          ))}
         </View>
       </Card>
 
@@ -488,6 +529,34 @@ const createSettingsStyles = () => StyleSheet.create({
     textAlign: 'center',
     marginTop: Spacing.xl,
     marginBottom: Spacing.md,
+  },
+  autoLockHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  autoLockOptions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+  },
+  autoLockButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  autoLockButtonActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '12',
+  },
+  autoLockLabelActive: {
+    fontFamily: 'Inter_600SemiBold',
   },
   mapAppHeader: {
     flexDirection: 'row',

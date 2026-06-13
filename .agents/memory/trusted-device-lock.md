@@ -8,8 +8,15 @@ description: How the "logga in en gång" trusted-device lock works in fltapp and
 The driver logs in once (email + PIN); the device then stays signed in
 indefinitely. Entry is gated behind a biometric (PIN fallback) unlock on every
 cold start and on resume after the app was backgrounded past a threshold
-(currently 5 min). Lives in `context/AuthContext.tsx` + `components/AppLock.tsx`,
-with token/PIN persisted via `lib/secure-session.ts`.
+(configurable; default 5 min). Lives in `context/AuthContext.tsx` +
+`components/AppLock.tsx`, with token/PIN persisted via `lib/secure-session.ts`.
+
+The background threshold is driver-configurable via `autoLockMinutes` in
+`lib/settings.ts` (Inställningar → SÄKERHET), and `AuthContext` exposes `lock()`
+alongside `unlock()` for an instant manual lock (Profile → "Lås appen"). The lock
+timer reads the setting at resume time via `getSettings()`, so changes apply
+without restart; `loadGlobalSettings()` is kicked off in AuthContext mount so a
+saved value is respected even if the Settings screen was never opened.
 
 ## Rules that must hold (don't regress these)
 
@@ -36,6 +43,15 @@ This is harmless ONLY because `unlock()` clears the backgrounded-at timestamp, s
 the subsequent `active` event computes ~0 elapsed and does not re-lock. If you
 add new AppState-driven logic, account for the biometric prompt being an
 `inactive`→`active` round-trip, not a real backgrounding.
+
+## Gotcha: web e2e testing can't reach Profile/Settings via the "Mer" tab
+
+On React Native Web, tapping the "Mer" tab routes to the expo-router not-found
+screen (`/__root/index/MainTabs/MoreTab`), which remounts the app — and because a
+restored session always starts locked, the lock overlay reappears. This is a
+web-only navigation quirk (the app uses an in-memory react-navigation tree inside
+`NavigationIndependentTree`; works fine on native). It blocks automated web tests
+from reaching Profile/Settings. The lock overlay itself can still be observed.
 
 ## Logout = full device revoke
 

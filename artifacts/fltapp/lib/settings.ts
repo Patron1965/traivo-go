@@ -12,7 +12,13 @@ export interface AppSettings {
   offlineMode: boolean;
   darkMode: boolean;
   mapApp: MapApp;
+  // Minutter i bakgrunden innan appen låser sig automatiskt bakom PIN/biometri.
+  autoLockMinutes: number;
 }
+
+// Tillåtna val för auto-lås-timern (i minuter). Default 5 behåller tidigare beteende.
+export const AUTO_LOCK_OPTIONS = [1, 5, 15, 30] as const;
+export const DEFAULT_AUTO_LOCK_MINUTES = 5;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   gpsTracking: true,
@@ -21,6 +27,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   offlineMode: false,
   darkMode: false,
   mapApp: 'google',
+  autoLockMinutes: DEFAULT_AUTO_LOCK_MINUTES,
 };
 
 let globalSettings: AppSettings = { ...DEFAULT_SETTINGS };

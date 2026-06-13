@@ -12,15 +12,20 @@ import {
 } from '../lib/secure-session';
 import type { Resource, GpsPosition } from '../types';
 import { FIELD_APP_ALLOWED_ROLES } from '../types';
+import { getSettings, loadGlobalSettings, DEFAULT_AUTO_LOCK_MINUTES } from '../lib/settings';
 
 // OBS: AsyncStorage-nycklar nedan är medvetet varumärkesneutrala (ingen "plannix-"/"traivo-"-prefix).
 // Att byta dem skulle radera lagrad auth/aktivitet/online-status för befintliga fältanvändare vid uppgradering.
 // Se attached_assets/Pasted-Summering-till-Plannix-Go-...txt avsnitt 3 för bakgrund.
 const PROFILES_CACHE_KEY = '@resource_profiles';
-// Lås appen igen efter att den varit i bakgrunden så här länge. Tillräckligt
-// kort för att skydda en obevakad telefon, men tillräckligt långt för att
-// snabba hopp till kartan/kameran inte ska kräva en ny upplåsning varje gång.
-const LOCK_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
+// Hur länge appen får ligga i bakgrunden innan den låser sig igen. Värdet är
+// konfigurerbart (Inställningar → Säkerhet); default är 5 minuter — tillräckligt
+// kort för att skydda en obevakad telefon, men tillräckligt långt för att snabba
+// hopp till kartan/kameran inte ska kräva en ny upplåsning varje gång.
+function getLockAfterBackgroundMs(): number {
+  const minutes = getSettings().autoLockMinutes ?? DEFAULT_AUTO_LOCK_MINUTES;
+  return minutes * 60 * 1000;
+}
 
 async function fetchAndCacheProfiles(authToken: string): Promise<void> {
   try {
@@ -79,6 +84,7 @@ interface AuthContextType {
   startPosition: StartPosition | null;
   setIsOnline: (online: boolean) => void;
   unlock: () => void;
+  lock: () => void;
   login: (username: string, password: string, pin?: string, email?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -93,6 +99,7 @@ const AuthContext = createContext<AuthContextType>({
   startPosition: null,
   setIsOnline: () => {},
   unlock: () => {},
+  lock: () => {},
   login: async () => {},
   logout: async () => {},
 });
@@ -187,8 +194,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsLocked(false);
   }, []);
 
+  // Manuell omedelbar låsning ("Lås appen nu"). Gör samma sak som auto-låset men
+  // utan att vänta på bakgrundstiden — användbart när telefonen lämnas över.
+  const lock = useCallback(() => {
+    backgroundedAtRef.current = null;
+    setIsLocked(true);
+  }, []);
+
   useEffect(() => {
     loadStoredAuth();
+    // Ladda sparade inställningar tidigt så att auto-lås-timern respekterar
+    // användarens val även om Inställningar-skärmen inte öppnats denna session.
+    loadGlobalSettings();
   }, []);
 
   // Re-lock behind biometric/PIN when the app returns to the foreground after
@@ -201,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Promote to a full lock if we were away long enough, then drop the
         // privacy cover. Both state updates batch into one render, so the lock
         // overlay is already mounted when the cover is removed — no flash.
-        if (user && token && bgAt && Date.now() - bgAt > LOCK_AFTER_BACKGROUND_MS) {
+        if (user && token && bgAt && Date.now() - bgAt > getLockAfterBackgroundMs()) {
           setIsLocked(true);
         }
         setIsObscured(false);
@@ -363,7 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, isLocked, isObscured, isOnline, startPosition, setIsOnline, unlock, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, isLocked, isObscured, isOnline, startPosition, setIsOnline, unlock, lock, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

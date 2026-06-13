@@ -47,7 +47,7 @@ export function ProfileScreen() {
   const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { user, logout, isOnline, setIsOnline } = useAuth();
+  const { user, logout, lock, isOnline, setIsOnline } = useAuth();
   const { profiles, isLoading: profilesLoading } = useResourceProfiles();
   const { team, partner, isLeader } = useTeam();
   const { reportUnavailable } = useDisruptionMonitor();
@@ -370,6 +370,17 @@ export function ProfileScreen() {
           <Feather name="chevron-right" size={18} color={Colors.textMuted} />
         </Pressable>
       </Card>
+
+      <Pressable
+        style={styles.lockButton}
+        onPress={lock}
+        testID="button-lock-app"
+      >
+        <Feather name="lock" size={18} color={Colors.primary} />
+        <ThemedText variant="body" color={Colors.primary}>
+          Lås appen
+        </ThemedText>
+      </Pressable>
 
       <Pressable
         style={styles.logoutButton}
@@ -737,6 +748,20 @@ const createProfileStyles = () => StyleSheet.create({
     borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  lockButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    width: '100%',
+    justifyContent: 'center',
+    marginBottom: Spacing.sm,
   },
   logoutButton: {
     flexDirection: 'row',
