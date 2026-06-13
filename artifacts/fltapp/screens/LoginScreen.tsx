@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
+  ScrollView,
   Platform,
   Image,
 } from 'react-native';
@@ -15,7 +16,7 @@ import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useBranding, useThemeColors, useThemedStyles } from '../context/BrandingContext';
 import { ThemedText } from '../components/ThemedText';
-import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
+import { Colors, Spacing, FontSize, BorderRadius, Shadows } from '../constants/theme';
 import { apiRequest } from '../lib/query-client';
 import { getCredentials } from '../lib/secure-session';
 
@@ -29,6 +30,7 @@ export function LoginScreen() {
   const themeColors = useThemeColors();
   const [email, setEmail] = useState('');
   const [pin, setPin] = useState('');
+  const [focusedField, setFocusedField] = useState<'email' | 'pin' | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [rateLimited, setRateLimited] = useState(false);
@@ -160,12 +162,25 @@ export function LoginScreen() {
   return (
     <LinearGradient
       colors={[themeColors.primaryDark, themeColors.primary, themeColors.primaryLight]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={styles.gradient}
     >
+      <View style={[styles.decorBlob, styles.decorBlobTop, { backgroundColor: themeColors.secondary }]} />
+      <View style={[styles.decorBlob, styles.decorBlobBottom, { backgroundColor: themeColors.accent }]} />
+
       <KeyboardAvoidingView
-        style={[styles.container, { paddingTop: insets.top + Spacing.xxxl }]}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingTop: insets.top + Spacing.xl, paddingBottom: insets.bottom + Spacing.lg },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         {backendDown ? (
           <View style={styles.backendDownBanner} testID="banner-backend-down">
             <Feather name="wifi-off" size={16} color="#fff" />
@@ -176,44 +191,65 @@ export function LoginScreen() {
         ) : null}
 
         <View style={styles.header}>
-          <Image
-            source={branding.logoUrl ? { uri: branding.logoUrl } : FALLBACK_LOGO}
-            style={styles.logoImage}
-            resizeMode="contain"
-            defaultSource={FALLBACK_LOGO}
-          />
-          <ThemedText variant="body" color="rgba(255,255,255,0.7)">
+          <View style={styles.logoWrap}>
+            <View style={[styles.logoGlow, { backgroundColor: themeColors.accentLight }]} />
+            <Image
+              source={branding.logoUrl ? { uri: branding.logoUrl } : FALLBACK_LOGO}
+              style={styles.logoImage}
+              resizeMode="contain"
+              defaultSource={FALLBACK_LOGO}
+            />
+          </View>
+          <ThemedText variant="label" color="rgba(255,255,255,0.75)" style={styles.brandLine}>
             {branding.companyName} Field Service
           </ThemedText>
         </View>
 
-        <View style={styles.form}>
-          <ThemedText variant="body" color="rgba(255,255,255,0.8)" style={styles.pinLabel}>
+        <View style={styles.card}>
+          <ThemedText variant="heading" color={Colors.text} style={styles.cardTitle}>
+            Välkommen tillbaka
+          </ThemedText>
+          <ThemedText variant="body" color={Colors.textSecondary} style={styles.cardSubtitle}>
             Logga in med e-post och PIN-kod
           </ThemedText>
+
           <View style={styles.emailPinSection}>
-            <View style={styles.inputContainer}>
-              <Feather name="mail" size={20} color={Colors.textMuted} style={styles.inputIcon} />
+            <View style={[styles.inputContainer, focusedField === 'email' ? styles.inputContainerFocused : null]}>
+              <Feather
+                name="mail"
+                size={20}
+                color={focusedField === 'email' ? themeColors.secondary : Colors.textMuted}
+                style={styles.inputIcon}
+              />
               <TextInput
                 style={styles.input}
                 placeholder="E-postadress"
                 placeholderTextColor={Colors.textMuted}
                 value={email}
                 onChangeText={setEmail}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
                 testID="input-email"
               />
             </View>
-            <View style={styles.inputContainer}>
-              <Feather name="hash" size={20} color={Colors.textMuted} style={styles.inputIcon} />
+            <View style={[styles.inputContainer, focusedField === 'pin' ? styles.inputContainerFocused : null]}>
+              <Feather
+                name="lock"
+                size={20}
+                color={focusedField === 'pin' ? themeColors.secondary : Colors.textMuted}
+                style={styles.inputIcon}
+              />
               <TextInput
                 style={[styles.input, styles.pinInput]}
                 placeholder="PIN-kod"
                 placeholderTextColor={Colors.textMuted}
                 value={pin}
                 onChangeText={(text) => setPin(text.replace(/[^0-9]/g, '').slice(0, 6))}
+                onFocus={() => setFocusedField('pin')}
+                onBlur={() => setFocusedField(null)}
                 keyboardType="number-pad"
                 maxLength={6}
                 secureTextEntry
@@ -224,7 +260,7 @@ export function LoginScreen() {
           </View>
 
           {error ? (
-            <View style={[styles.errorContainer, rateLimited ? styles.rateLimitContainer : null]}>
+            <View style={[styles.errorContainer, rateLimited ? styles.rateLimitContainer : styles.errorContainerDefault]}>
               <Feather
                 name={rateLimited ? 'lock' : 'alert-circle'}
                 size={16}
@@ -238,36 +274,45 @@ export function LoginScreen() {
           ) : null}
 
           <Pressable
-            style={[
+            style={({ pressed }) => [
               styles.loginButton,
-              { backgroundColor: rateLimited ? Colors.textMuted : themeColors.secondary },
               (isLoading || rateLimited) ? styles.loginButtonDisabled : null,
+              pressed && !(isLoading || rateLimited) ? styles.loginButtonPressed : null,
             ]}
             onPress={handleLogin}
             disabled={isLoading || rateLimited}
             testID="button-login"
           >
-            {isLoading ? (
-              <ActivityIndicator color={Colors.textInverse} />
-            ) : rateLimited ? (
-              <>
-                <Feather name="clock" size={20} color="rgba(255,255,255,0.6)" />
-                <ThemedText variant="subheading" color="rgba(255,255,255,0.6)" style={{ fontSize: FontSize.lg }}>
-                  Vänta {rateLimitSecondsLeft}s
-                </ThemedText>
-              </>
-            ) : (
-              <>
-                <ThemedText
-                  variant="subheading"
-                  color={Colors.textInverse}
-                  style={{ fontSize: FontSize.lg }}
-                >
-                  Logga in
-                </ThemedText>
-                <Feather name="arrow-right" size={20} color={Colors.textInverse} />
-              </>
-            )}
+            <LinearGradient
+              colors={rateLimited
+                ? [Colors.textMuted, Colors.textMuted]
+                : [themeColors.secondaryLight, themeColors.secondary]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.loginButtonGradient}
+            >
+              {isLoading ? (
+                <ActivityIndicator color={Colors.textInverse} />
+              ) : rateLimited ? (
+                <>
+                  <Feather name="clock" size={20} color="rgba(255,255,255,0.85)" />
+                  <ThemedText variant="subheading" color="rgba(255,255,255,0.85)" style={styles.loginButtonLabel}>
+                    Vänta {rateLimitSecondsLeft}s
+                  </ThemedText>
+                </>
+              ) : (
+                <>
+                  <ThemedText
+                    variant="subheading"
+                    color={Colors.textInverse}
+                    style={styles.loginButtonLabel}
+                  >
+                    Logga in
+                  </ThemedText>
+                  <Feather name="arrow-right" size={20} color={Colors.textInverse} />
+                </>
+              )}
+            </LinearGradient>
           </Pressable>
 
           {biometricAvailable && !biometricTriggering ? (
@@ -276,15 +321,15 @@ export function LoginScreen() {
               onPress={triggerBiometricLogin}
               testID="button-biometric"
             >
-              <Feather name="cpu" size={20} color="rgba(255,255,255,0.8)" />
-              <ThemedText variant="body" color="rgba(255,255,255,0.8)">
+              <Feather name="cpu" size={20} color={themeColors.secondary} />
+              <ThemedText variant="body" color={Colors.textSecondary}>
                 Logga in med Face ID / fingeravtryck
               </ThemedText>
             </Pressable>
           ) : biometricTriggering ? (
             <View style={styles.biometricButton}>
-              <ActivityIndicator size="small" color="rgba(255,255,255,0.8)" />
-              <ThemedText variant="body" color="rgba(255,255,255,0.8)">
+              <ActivityIndicator size="small" color={themeColors.secondary} />
+              <ThemedText variant="body" color={Colors.textSecondary}>
                 Väntar på biometri...
               </ThemedText>
             </View>
@@ -298,6 +343,7 @@ export function LoginScreen() {
         >
           {branding.companyName} GO v2.0
         </ThemedText>
+        </ScrollView>
       </KeyboardAvoidingView>
     </LinearGradient>
   );
@@ -309,7 +355,7 @@ const createLoginStyles = () => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(220,38,38,0.85)',
+    backgroundColor: 'rgba(220,38,38,0.92)',
     borderRadius: BorderRadius.md,
     padding: Spacing.md,
     marginBottom: Spacing.lg,
@@ -317,41 +363,91 @@ const createLoginStyles = () => StyleSheet.create({
   gradient: {
     flex: 1,
   },
-  container: {
+  decorBlob: {
+    position: 'absolute',
+    width: 360,
+    height: 360,
+    borderRadius: BorderRadius.round,
+    opacity: 0.18,
+    pointerEvents: 'none',
+  },
+  decorBlobTop: {
+    top: -140,
+    right: -120,
+  },
+  decorBlobBottom: {
+    bottom: -160,
+    left: -130,
+    opacity: 0.14,
+  },
+  flex: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xxl,
+    paddingHorizontal: Spacing.xl,
   },
   header: {
     alignItems: 'center',
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
+  },
+  logoWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
+  },
+  logoGlow: {
+    position: 'absolute',
+    width: 180,
+    height: 180,
+    borderRadius: BorderRadius.round,
+    opacity: 0.16,
   },
   logoImage: {
-    width: 200,
-    height: 56,
-    marginBottom: Spacing.lg,
+    width: 210,
+    height: 60,
   },
-  form: {
+  brandLine: {
+    textAlign: 'center',
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
     gap: Spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    ...Shadows.lg,
+  },
+  cardTitle: {
+    textAlign: 'center',
+  },
+  cardSubtitle: {
+    textAlign: 'center',
+    marginTop: -Spacing.sm,
   },
   emailPinSection: {
     gap: Spacing.md,
   },
-  pinLabel: {
-    textAlign: 'center',
-  },
   pinInput: {
-    fontSize: FontSize.xxl,
-    letterSpacing: 12,
+    fontSize: FontSize.xl,
+    letterSpacing: 8,
     fontFamily: 'Inter_600SemiBold',
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.background,
     borderRadius: BorderRadius.lg,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
     paddingHorizontal: Spacing.lg,
     height: 56,
+  },
+  inputContainerFocused: {
+    borderColor: Colors.secondary,
+    backgroundColor: Colors.surface,
   },
   inputIcon: {
     marginRight: Spacing.md,
@@ -366,30 +462,42 @@ const createLoginStyles = () => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
-  },
-  rateLimitContainer: {
-    backgroundColor: 'rgba(255, 165, 0, 0.12)',
-    borderRadius: BorderRadius.md,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+  },
+  errorContainerDefault: {
+    backgroundColor: 'rgba(192,57,43,0.10)',
+  },
+  rateLimitContainer: {
+    backgroundColor: 'rgba(230,168,23,0.14)',
   },
   loginButton: {
+    borderRadius: BorderRadius.lg,
+    marginTop: Spacing.xs,
+    ...Shadows.md,
+  },
+  loginButtonGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.secondary,
     borderRadius: BorderRadius.lg,
     height: 56,
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
+  },
+  loginButtonLabel: {
+    fontSize: FontSize.lg,
   },
   loginButtonDisabled: {
     opacity: 0.7,
   },
+  loginButtonPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.99 }],
+  },
   version: {
     textAlign: 'center',
-    marginTop: Spacing.xxxl,
+    marginTop: Spacing.xl,
   },
   biometricButton: {
     flexDirection: 'row',
@@ -398,8 +506,8 @@ const createLoginStyles = () => StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.lg,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
   },
 });
