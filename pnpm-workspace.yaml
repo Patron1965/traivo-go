@@ -75,6 +75,11 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # Unify @types/react on a single version across the workspace. Without this,
+  # fltapp (expo, ~19.1.x) and the web artifacts (catalog ^19.2.0) resolve two
+  # unrelated copies of @types/react, producing spurious Ref-type mismatches in
+  # shared UI deps (lucide-react, react-day-picker) under mockup-sandbox.
+  "@types/react": "19.1.17"
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
