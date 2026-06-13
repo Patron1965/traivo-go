@@ -66,6 +66,7 @@ Traivo Go is a field service mobile app for waste management drivers (Swedish-la
 - react-native-maps is pinned to `1.18.0` — the expo SDK expects 1.20.1 but this version works at runtime; do not upgrade without testing on native
 - `EXPO_PUBLIC_DOMAIN` must be set at Expo dev start time (done automatically by the workflow dev script via `$REPLIT_DEV_DOMAIN`)
 - `@ts-nocheck` is added to all copied route files — suppress TypeScript but don't remove; fixing those types is out-of-scope for the port
+- After editing the `catalog` or `overrides` in `pnpm-workspace.yaml`, always run `pnpm install` — the on-disk `node_modules` does not update on its own. `@types/react` is pinned to a single version via an override; if a web artifact later fails `tsc` with a `bigint`/`ReactNode` JSX error, the root `node_modules/@types/react` has drifted to a stale hoisted copy. Plain `pnpm install` won't clear it — delete `node_modules/@types/react node_modules/@types/react-dom` and run `pnpm install --force` (see `.agents/memory/types-react-version-unification.md`)
 
 ## User preferences
 
