@@ -16,6 +16,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { BrandingProvider } from "@/context/BrandingContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { UrgentJobProvider } from "@/context/UrgentJobContext";
+import { AppLock } from "@/components/AppLock";
 import { queryClient } from "@/lib/query-client";
 
 SplashScreen.preventAutoHideAsync();
@@ -45,6 +46,7 @@ export default function RootLayout() {
                 <ErrorBoundary>
                   <UrgentJobProvider>
                     <Slot />
+                    <AppLock />
                   </UrgentJobProvider>
                 </ErrorBoundary>
               </BrandingProvider>

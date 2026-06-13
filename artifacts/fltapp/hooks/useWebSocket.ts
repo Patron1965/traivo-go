@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApiUrl } from '../lib/query-client';
+import { getSessionToken } from '../lib/secure-session';
 import type { Notification } from '../types';
 
 import type { UrgentJobAssignment } from '../types';
@@ -102,8 +102,7 @@ export function useWebSocket(resourceId?: string | number, teamId?: string | num
     try {
       let wsToken: string | null = null;
       try {
-        const stored = await AsyncStorage.getItem('auth');
-        const authToken = stored ? JSON.parse(stored)?.token : null;
+        const authToken = await getSessionToken();
         if (authToken && resourceId) {
           const tokenUrl = new URL('/api/v1/mobile/notifications/token', getApiUrl()).toString();
           let tokenRes: Response;

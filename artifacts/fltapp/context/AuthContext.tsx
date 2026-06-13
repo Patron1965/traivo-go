@@ -2,6 +2,14 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { Platform, AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
+import {
+  getStoredSession,
+  saveSession,
+  clearSession,
+  saveCredentials,
+  getCredentials,
+  clearCredentials,
+} from '../lib/secure-session';
 import type { Resource, GpsPosition } from '../types';
 import { FIELD_APP_ALLOWED_ROLES } from '../types';
 
@@ -9,8 +17,10 @@ import { FIELD_APP_ALLOWED_ROLES } from '../types';
 // Att byta dem skulle radera lagrad auth/aktivitet/online-status för befintliga fältanvändare vid uppgradering.
 // Se attached_assets/Pasted-Summering-till-Plannix-Go-...txt avsnitt 3 för bakgrund.
 const PROFILES_CACHE_KEY = '@resource_profiles';
-const LAST_ACTIVITY_KEY = '@last_activity_timestamp';
-const AUTO_LOGOUT_MS = 24 * 60 * 60 * 1000;
+// Lås appen igen efter att den varit i bakgrunden så här länge. Tillräckligt
+// kort för att skydda en obevakad telefon, men tillräckligt långt för att
+// snabba hopp till kartan/kameran inte ska kräva en ny upplåsning varje gång.
+const LOCK_AFTER_BACKGROUND_MS = 5 * 60 * 1000;
 
 async function fetchAndCacheProfiles(authToken: string): Promise<void> {
   try {
@@ -63,9 +73,12 @@ interface AuthContextType {
   user: Resource | null;
   token: string | null;
   isLoading: boolean;
+  isLocked: boolean;
+  isObscured: boolean;
   isOnline: boolean;
   startPosition: StartPosition | null;
   setIsOnline: (online: boolean) => void;
+  unlock: () => void;
   login: (username: string, password: string, pin?: string, email?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -74,9 +87,12 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   token: null,
   isLoading: true,
+  isLocked: false,
+  isObscured: false,
   isOnline: false,
   startPosition: null,
   setIsOnline: () => {},
+  unlock: () => {},
   login: async () => {},
   logout: async () => {},
 });
@@ -126,10 +142,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Resource | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLocked, setIsLocked] = useState(false);
+  // Immediate privacy cover whenever the app leaves the foreground. This hides
+  // sensitive content from the OS app-switcher snapshot and from the brief
+  // window on resume before we decide whether a full re-lock is required.
+  const [isObscured, setIsObscured] = useState(false);
   const [isOnline, setIsOnlineState] = useState(false);
   const [startPosition, setStartPosition] = useState<StartPosition | null>(null);
   const initialLoadCompleteRef = useRef(false);
-  const activityTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const backgroundedAtRef = useRef<number | null>(null);
 
   const setIsOnline = async (online: boolean) => {
     const previousOnline = isOnline;
@@ -161,47 +182,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const recordActivity = useCallback(async () => {
-    await AsyncStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+  const unlock = useCallback(() => {
+    backgroundedAtRef.current = null;
+    setIsLocked(false);
   }, []);
-
-  const checkInactivityLogout = useCallback(async () => {
-    if (!token || !user) return;
-    try {
-      const stored = await AsyncStorage.getItem(LAST_ACTIVITY_KEY);
-      if (stored) {
-        const elapsed = Date.now() - Number(stored);
-        if (elapsed >= AUTO_LOGOUT_MS) {
-          console.log('Auto-logout: 24h inactivity exceeded');
-          await logout();
-        }
-      }
-    } catch {}
-  }, [token, user]);
 
   useEffect(() => {
     loadStoredAuth();
   }, []);
 
+  // Re-lock behind biometric/PIN when the app returns to the foreground after
+  // being backgrounded a while. Cold start always locks (see loadStoredAuth).
   useEffect(() => {
-    if (!token) return;
-    recordActivity();
-    activityTimerRef.current = setInterval(() => {
-      checkInactivityLogout();
-    }, 5 * 60 * 1000);
-
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        checkInactivityLogout();
-        recordActivity();
+        const bgAt = backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        // Promote to a full lock if we were away long enough, then drop the
+        // privacy cover. Both state updates batch into one render, so the lock
+        // overlay is already mounted when the cover is removed — no flash.
+        if (user && token && bgAt && Date.now() - bgAt > LOCK_AFTER_BACKGROUND_MS) {
+          setIsLocked(true);
+        }
+        setIsObscured(false);
+      } else if (state === 'background' || state === 'inactive') {
+        if (backgroundedAtRef.current == null) {
+          backgroundedAtRef.current = Date.now();
+        }
+        // Cover the screen immediately so the app-switcher snapshot and any
+        // pre-lock resume frame never expose authenticated content.
+        if (user && token) {
+          setIsObscured(true);
+        }
       }
     });
 
-    return () => {
-      if (activityTimerRef.current) clearInterval(activityTimerRef.current);
-      subscription.remove();
-    };
-  }, [token, checkInactivityLogout, recordActivity]);
+    return () => subscription.remove();
+  }, [user, token]);
 
   async function loadStoredAuth() {
     try {
@@ -220,28 +237,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      const stored = await AsyncStorage.getItem('auth');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        const storedToken = parsed.token;
-        const storedResource = parsed.resource || parsed.user;
+      const { resource: storedResource, token: storedToken } = await getStoredSession();
+      if (storedToken) {
+        // Restore the trusted session, but ALWAYS treat a restored session as
+        // locked — entry is gated behind a biometric/PIN unlock even on an
+        // unlocked phone. The lock is set before isLoading flips to false so the
+        // home screen never flashes before the lock overlay appears.
         setUser(storedResource);
         setToken(storedToken);
+        setIsLocked(true);
         try {
           const meData = await apiRequest('GET', '/api/mobile/me', undefined, storedToken);
           const freshResource = meData.resource || storedResource;
-          if (meData.success && meData.resource) {
+          if (meData.resource) {
             setUser(meData.resource);
-          } else if (meData.resource) {
-            setUser(meData.resource);
+            await saveSession(meData.resource, storedToken);
           }
           if (isRoleAllowed(freshResource?.role)) {
             fetchAndCacheProfiles(storedToken);
           }
-        } catch {
-          setUser(null);
-          setToken(null);
-          await AsyncStorage.removeItem('auth');
+        } catch (err: any) {
+          const status = err?.status;
+          if (status === 401 || status === 403) {
+            // Token rejected (e.g. expired live token). Silently re-login with
+            // the saved credentials — this refreshes the session behind the
+            // lock and must NOT unlock the UI. Only if that fails do we drop the
+            // session and fall back to the login screen.
+            const reauthed = await trySilentReauth();
+            if (!reauthed) {
+              await clearSession();
+              await clearCredentials();
+              setUser(null);
+              setToken(null);
+              setIsLocked(false);
+            }
+          }
+          // Network error or 5xx: keep the cached session (offline-friendly) and
+          // stay locked. The driver unlocks and works against cached data.
         }
       }
     } catch (e) {
@@ -256,6 +288,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!role) return true;
     const normalized = role.toLowerCase().trim();
     return (FIELD_APP_ALLOWED_ROLES as readonly string[]).includes(normalized);
+  }
+
+  async function trySilentReauth(): Promise<boolean> {
+    try {
+      const { email, pin } = await getCredentials();
+      if (!email || !pin) return false;
+      const data = await apiRequest('POST', '/api/mobile/login', { email, pin });
+      const resource = data.resource || data.user;
+      if (!data.token) return false;
+      setUser(resource);
+      setToken(data.token);
+      await saveSession(resource, data.token);
+      if (isRoleAllowed(resource?.role)) {
+        fetchAndCacheProfiles(data.token);
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async function login(username: string, password: string, pin?: string, email?: string) {
@@ -273,16 +324,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const body: any = email && pin ? { email, pin } : { username, password };
     const data = await apiRequest('POST', '/api/mobile/login', body);
     const resource = data.resource || data.user;
-    if (resource?.role && !isRoleAllowed(resource.role)) {
-      setUser(resource);
-      setToken(data.token);
-      await AsyncStorage.setItem('auth', JSON.stringify({ resource, token: data.token }));
-      return;
-    }
+    // A successful manual login is an explicit identity check — the device is
+    // trusted and the app is unlocked.
     setUser(resource);
     setToken(data.token);
-    await AsyncStorage.setItem('auth', JSON.stringify({ resource, token: data.token }));
-    await AsyncStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+    setIsLocked(false);
+    await saveSession(resource, data.token);
+    // Remember email + PIN on this device so the app can unlock locally (PIN
+    // fallback when biometrics are unavailable) and silently refresh an expired
+    // token. Cleared on logout (device revoke).
+    if (email && pin) {
+      await saveCredentials(email, pin);
+    }
+    if (resource?.role && !isRoleAllowed(resource.role)) {
+      return;
+    }
     registerPushToken(data.token);
     fetchAndCacheProfiles(data.token);
   }
@@ -297,12 +353,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setToken(null);
     setStartPosition(null);
-    await AsyncStorage.removeItem('auth');
+    setIsLocked(false);
+    // Full device revoke: drop the session AND the saved credentials/biometric
+    // keys so a lost or handed-off device can be cut off and cannot silently log
+    // back in.
+    await clearSession();
+    await clearCredentials();
     await AsyncStorage.removeItem(START_POSITION_KEY);
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, isOnline, startPosition, setIsOnline, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isLoading, isLocked, isObscured, isOnline, startPosition, setIsOnline, unlock, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

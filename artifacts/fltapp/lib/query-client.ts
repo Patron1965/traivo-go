@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSessionToken } from './secure-session';
 
 function toV1Path(path: string): string {
   if (path.startsWith('/api/v1/')) return path;
@@ -33,16 +33,7 @@ export function getApiUrl(): string {
 }
 
 async function getStoredToken(): Promise<string | null> {
-  try {
-    const stored = await AsyncStorage.getItem('auth');
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      return parsed.token || null;
-    }
-  } catch (e) {
-    console.warn('Failed to read stored auth token:', e);
-  }
-  return null;
+  return getSessionToken();
 }
 
 function httpStatusMessage(status: number): string {
@@ -73,7 +64,6 @@ export async function apiRequest(
   if (authToken) {
     headers['Authorization'] = `Bearer ${authToken}`;
   }
-  AsyncStorage.setItem('@last_activity_timestamp', String(Date.now())).catch(() => {});
   let res: Response;
   try {
     res = await fetch(url, {

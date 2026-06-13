@@ -12,7 +12,7 @@ import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { apiRequest } from '../lib/query-client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSessionToken } from '../lib/secure-session';
 import type { Order } from '../types';
 
 interface Message {
@@ -207,14 +207,7 @@ export function AIAssistantScreen() {
       : [];
 
     try {
-      let authToken: string | null = null;
-      try {
-        const stored = await AsyncStorage.getItem('auth');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          authToken = parsed.token || null;
-        }
-      } catch {}
+      const authToken: string | null = await getSessionToken();
 
       const result = await apiRequest('POST', '/api/mobile/ai/chat', { message: trimmed, context }, authToken);
       const finalContent = result.response || 'Jag kunde inte bearbeta din förfrågan just nu.';

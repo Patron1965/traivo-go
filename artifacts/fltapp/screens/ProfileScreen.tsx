@@ -445,10 +445,10 @@ export function ProfileScreen() {
               <Feather name="log-out" size={24} color={Colors.danger} />
             </View>
             <ThemedText variant="subheading" style={styles.modalTitle}>
-              Logga ut?
+              Logga ut den här enheten?
             </ThemedText>
             <ThemedText variant="body" color={Colors.textSecondary} style={styles.modalDesc}>
-              Du kommer att behöva logga in igen för att använda appen.
+              Den sparade inloggningen och biometrin tas bort från den här enheten. Du måste logga in med e-post och PIN-kod igen nästa gång.
             </ThemedText>
             <View style={styles.modalButtons}>
               <Pressable
