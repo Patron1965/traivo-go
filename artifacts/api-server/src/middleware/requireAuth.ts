@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { Request, Response, NextFunction } from 'express';
 
-const PLANNIX_API_URL = process.env.PLANNIX_API_URL || process.env.KINAB_API_URL || '';
+const PLANNIX_API_URL = process.env.TRAIVO_API_URL || process.env.PLANNIX_API_URL || process.env.KINAB_API_URL || '';
 export const IS_MOCK_MODE = !PLANNIX_API_URL || process.env.PLANNIX_MOCK_MODE === 'true' || process.env.KINAB_MOCK_MODE === 'true';
 const MOCK_TOKEN = 'mock-driver-token-001';
 const MOCK_PRINCIPAL = 'resource:101';

@@ -5,4 +5,4 @@
 - [Traivo Go login method](login-method.md) — single email+PIN login only (no PIN-only/username UI); biometric needs BOTH saved_email+saved_pin; keep username/password branch for compat.
 - [Trusted-device lock](trusted-device-lock.md) — restored sessions always start locked (PIN protects unlocked phone); privacy cover on background + full lock on resume; biometric prompt itself fires AppState inactive→active.
 - [@types/react unification](types-react-version-unification.md) — bigint/ReactNode JSX error in a web artifact means stale install; `pnpm install` reconciles node_modules with the workspace override.
-- [Expo Go API domain](expo-go-api-domain.md) — both main and `.expo.` Replit domains proxy `/api`; real footgun is the `localhost:5000` native fallback + stale cached bundles (old UI = reload first).
+- [Expo Go API host + prod mock mode](expo-go-api-domain.md) — phone may load the PUBLISHED deployment (not dev Metro); never force mock OFF in prod for a no-upstream demo or login 503s while health 200s.

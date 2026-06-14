@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBranding, useThemeColors, useThemedStyles } from '../context/BrandingContext';
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius, Shadows } from '../constants/theme';
-import { apiRequest, getApiUrl } from '../lib/query-client';
+import { apiRequest } from '../lib/query-client';
 import { getCredentials } from '../lib/secure-session';
 
 const FALLBACK_LOGO = require('../assets/traivo-mark.png');
@@ -37,7 +37,6 @@ export function LoginScreen() {
   const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
   const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [backendDown, setBackendDown] = useState(false);
-  const [diag, setDiag] = useState('');
 
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricTriggering, setBiometricTriggering] = useState(false);
@@ -62,16 +61,9 @@ export function LoginScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    setDiag('probar: ' + getApiUrl());
     apiRequest('GET', '/api/health')
-      .then(() => {
-        if (!cancelled) setDiag('OK @ ' + getApiUrl());
-      })
-      .catch((e: any) => {
-        if (!cancelled) {
-          setBackendDown(true);
-          setDiag('FEL @ ' + getApiUrl() + '\n' + (e?.message ?? String(e)));
-        }
+      .catch(() => {
+        if (!cancelled) setBackendDown(true);
       });
 
     if (Platform.OS !== 'web') {
@@ -195,14 +187,6 @@ export function LoginScreen() {
             <Feather name="wifi-off" size={16} color="#fff" />
             <ThemedText variant="caption" color="#fff" style={{ flex: 1 }}>
               Servern är otillgänglig — kontrollera din anslutning och försök igen.
-            </ThemedText>
-          </View>
-        ) : null}
-
-        {diag ? (
-          <View style={styles.backendDownBanner}>
-            <ThemedText variant="caption" color="#fff" style={{ flex: 1 }} selectable>
-              {diag}
             </ThemedText>
           </View>
         ) : null}

@@ -63,7 +63,6 @@ export async function apiRequest(
   token?: string | null,
 ): Promise<any> {
   const url = new URL(toV1Path(path), getApiUrl()).toString();
-  console.log('[api-diag] request', method, url);
   const authToken = token ?? await getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -78,9 +77,8 @@ export async function apiRequest(
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
-  } catch (networkErr: any) {
-    console.log('[api-diag] network error', url, networkErr?.message ?? String(networkErr));
-    throw new Error('NET ' + (networkErr?.message ?? String(networkErr)) + ' @ ' + url);
+  } catch {
+    throw new Error('Nätverksfel — kontrollera din internetanslutning och försök igen.');
   }
   if (!res.ok) {
     let errBody: any;

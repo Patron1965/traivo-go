@@ -3,9 +3,13 @@ import { pool } from '../../db';
 const TRAIVO_API_URL = process.env.TRAIVO_API_URL || process.env.PLANNIX_API_URL || process.env.KINAB_API_URL || '';
 const PLANNIX_API_URL = TRAIVO_API_URL;
 const _MOCK_ENV = process.env.PLANNIX_MOCK_MODE === 'true' || process.env.KINAB_MOCK_MODE === 'true';
-const IS_MOCK_MODE = process.env.NODE_ENV === 'production'
-  ? false
-  : (!TRAIVO_API_URL || _MOCK_ENV);
+// Mock mode is driven purely by configuration, in dev AND production: serve mock
+// data whenever no upstream URL is configured, or when explicitly forced via the
+// *_MOCK_MODE flags. Connecting a real upstream (TRAIVO_API_URL / PLANNIX_API_URL
+// / KINAB_API_URL) automatically switches to live proxying. Do NOT force this off
+// in production — the published deployment is the demo and has no upstream, so a
+// hard `false` here makes every login fail with a 503 ("kunde inte nå servern").
+const IS_MOCK_MODE = !TRAIVO_API_URL || _MOCK_ENV;
 
 const LONG_TIMEOUT_PATHS = ['/optimize', '/sync', '/route'];
 
