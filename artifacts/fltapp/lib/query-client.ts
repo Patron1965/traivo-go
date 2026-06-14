@@ -16,7 +16,11 @@ export function getApiUrl(): string {
     || (Constants as any).manifest?.debuggerHost
     || (Constants as any).manifest2?.extra?.expoClient?.hostUri;
   if (manifestHost) {
-    const host = manifestHost.split(':')[0];
+    // On Replit the Expo packager is served from a `.expo.` subdomain
+    // (EXPO_PACKAGER_PROXY_URL) that does NOT proxy the API. The API server
+    // lives on the main dev domain behind the shared proxy, so strip the
+    // `.expo.` segment to reach `/api` correctly from Expo Go.
+    const host = manifestHost.split(':')[0].replace('.expo.', '.');
     if (host && host !== 'localhost' && host !== '127.0.0.1') {
       return `https://${host}`;
     }
