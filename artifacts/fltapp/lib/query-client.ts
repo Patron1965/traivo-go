@@ -16,11 +16,13 @@ export function getApiUrl(): string {
     || (Constants as any).manifest?.debuggerHost
     || (Constants as any).manifest2?.extra?.expoClient?.hostUri;
   if (manifestHost) {
-    // On Replit the Expo packager is served from a `.expo.` subdomain
-    // (EXPO_PACKAGER_PROXY_URL) that does NOT proxy the API. The API server
-    // lives on the main dev domain behind the shared proxy, so strip the
-    // `.expo.` segment to reach `/api` correctly from Expo Go.
-    const host = manifestHost.split(':')[0].replace('.expo.', '.');
+    // Use the EXACT host the JS bundle was served from. In Expo Go on Replit
+    // this is the public `.expo.` packager domain, which the device can always
+    // reach (it just downloaded the bundle from it) and which also proxies
+    // `/api` to the API server. Do NOT rewrite it to the main dev domain — that
+    // domain can be auth-walled for external devices, which makes the login
+    // server unreachable from a real phone.
+    const host = manifestHost.split(':')[0];
     if (host && host !== 'localhost' && host !== '127.0.0.1') {
       return `https://${host}`;
     }
@@ -61,6 +63,7 @@ export async function apiRequest(
   token?: string | null,
 ): Promise<any> {
   const url = new URL(toV1Path(path), getApiUrl()).toString();
+  console.warn('[api-diag] request', method, url);
   const authToken = token ?? await getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -76,6 +79,7 @@ export async function apiRequest(
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (networkErr: any) {
+    console.warn('[api-diag] network error', url, networkErr?.message ?? String(networkErr));
     throw new Error('Nätverksfel — kontrollera din internetanslutning och försök igen.');
   }
   if (!res.ok) {
