@@ -11,6 +11,21 @@ function toV1Path(path: string): string {
   return path;
 }
 
+// Reduce a host/URL value to a bare origin (no path). Socket.IO derives its
+// namespace from the URL pathname, so anything handed to io() must be path-free.
+// Handles "host", "host:port", "host/base", and "scheme://host[:port]/base".
+export function toOrigin(value: string): string {
+  const trimmed = value.trim();
+  const schemeMatch = trimmed.match(/^([a-z][a-z0-9+.-]*):\/\//i);
+  if (schemeMatch) {
+    const host = trimmed.slice(schemeMatch[0].length).split('/')[0];
+    return `${schemeMatch[1]}://${host}`;
+  }
+  // Bare host: drop any path and the (dev Metro) port; reach it over https.
+  const host = trimmed.split('/')[0].split(':')[0];
+  return `https://${host}`;
+}
+
 export function getApiUrl(): string {
   const manifestHost = Constants.expoConfig?.hostUri
     || (Constants as any).manifest?.debuggerHost
@@ -22,7 +37,13 @@ export function getApiUrl(): string {
     // `/api` to the API server. Do NOT rewrite it to the main dev domain — that
     // domain can be auth-walled for external devices, which makes the login
     // server unreachable from a real phone.
-    const host = manifestHost.split(':')[0];
+    //
+    // Strip BOTH the port and any path: hostUri is usually `host:port` (dev) but
+    // in a published multi-artifact deployment it can be `host/base-path`. The
+    // result must be a bare origin — HTTP requests discard a base path via
+    // `new URL(absolutePath, base)`, but Socket.IO turns the URL's pathname into
+    // a namespace, so a leftover path causes a "Invalid namespace" error.
+    const host = manifestHost.split('/')[0].split(':')[0];
     if (host && host !== 'localhost' && host !== '127.0.0.1') {
       return `https://${host}`;
     }
@@ -30,7 +51,7 @@ export function getApiUrl(): string {
 
   const domain = process.env.EXPO_PUBLIC_DOMAIN;
   if (domain) {
-    return `https://${domain}`;
+    return `https://${domain.split('/')[0]}`;
   }
   if (Platform.OS === 'web') {
     return window.location.origin.replace(':8081', ':5000');

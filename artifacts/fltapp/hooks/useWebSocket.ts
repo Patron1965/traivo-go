@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
-import { getApiUrl } from '../lib/query-client';
+import { getApiUrl, toOrigin } from '../lib/query-client';
 import { getSessionToken } from '../lib/secure-session';
 import type { Notification } from '../types';
 
@@ -150,7 +150,10 @@ export function useWebSocket(resourceId?: string | number, teamId?: string | num
 
       // Socket.IO is mounted at /api/ws on the server (behind the /api proxy path).
       // The EXPO_PUBLIC_WS_URL env var allows overriding for non-proxied deployments.
-      const wsUrl = process.env.EXPO_PUBLIC_WS_URL || getApiUrl();
+      // Reduce to a bare origin: io() uses the URL pathname as the namespace, and
+      // the server only has the default "/" namespace — any path (e.g. a published
+      // artifact base path) would trigger a "Invalid namespace" error.
+      const wsUrl = toOrigin(process.env.EXPO_PUBLIC_WS_URL || getApiUrl());
       const wsPath = process.env.EXPO_PUBLIC_WS_PATH || '/api/ws';
       const socket = io(wsUrl, {
         path: wsPath,

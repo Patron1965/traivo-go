@@ -6,3 +6,4 @@
 - [Trusted-device lock](trusted-device-lock.md) — restored sessions always start locked (PIN protects unlocked phone); privacy cover on background + full lock on resume; biometric prompt itself fires AppState inactive→active.
 - [@types/react unification](types-react-version-unification.md) — bigint/ReactNode JSX error in a web artifact means stale install; `pnpm install` reconciles node_modules with the workspace override.
 - [Expo Go API host + prod mock mode](expo-go-api-domain.md) — phone may load the PUBLISHED deployment (not dev Metro); never force mock OFF in prod for a no-upstream demo or login 503s while health 200s.
+- [Socket.IO "Invalid namespace"](socketio-namespace-base-path.md) — io() uses the URL pathname as the namespace; a base-path-suffixed origin breaks WS while HTTP still works. Hand io() a bare origin.
