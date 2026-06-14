@@ -80,7 +80,7 @@ export async function apiRequest(
     });
   } catch (networkErr: any) {
     console.log('[api-diag] network error', url, networkErr?.message ?? String(networkErr));
-    throw new Error('Nätverksfel — kontrollera din internetanslutning och försök igen.');
+    throw new Error('NET ' + (networkErr?.message ?? String(networkErr)) + ' @ ' + url);
   }
   if (!res.ok) {
     let errBody: any;
