@@ -12,6 +12,8 @@ import { useThemedStyles } from '../context/BrandingContext';
 import { apiRequest, getApiUrl } from '../lib/query-client';
 import { useResourceProfiles } from '../hooks/useResourceProfiles';
 import { useAuth } from '../context/AuthContext';
+import { QUANTITY_PRESETS } from '../constants/deviationTemplates';
+import { recordMaterial, getQuantityForArticle } from '../utils/smartDefaults';
 import type { Article, OrderMaterial } from '../types';
 
 export function MaterialLogScreen({ route, navigation }: any) {
@@ -26,12 +28,14 @@ export function MaterialLogScreen({ route, navigation }: any) {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [quantity, setQuantity] = useState('1');
+  const [qtyPrefill, setQtyPrefill] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [costCenter, setCostCenter] = useState('');
   const [projectCode, setProjectCode] = useState('');
   const [loggedItems, setLoggedItems] = useState<any[]>([]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const profileDefaultsApplied = useRef(false);
+  const selectionTokenRef = useRef(0);
 
   useEffect(() => {
     if (primaryProfile && !profileDefaultsApplied.current) {
@@ -99,6 +103,7 @@ export function MaterialLogScreen({ route, navigation }: any) {
       setLoggedItems(prev => [...prev, data]);
       setSelectedArticle(null);
       setQuantity('1');
+      setQtyPrefill(null);
       setNote('');
       setSearch('');
       triggerNotification(NotificationFeedbackType.Success);
@@ -106,17 +111,47 @@ export function MaterialLogScreen({ route, navigation }: any) {
     },
   });
 
+  // Select an article and pre-fill the quantity from the driver's most recent
+  // entry for that article, falling back to the order's expected quantity.
+  function applyArticleSelection(article: Article, fallbackQty?: number) {
+    const token = ++selectionTokenRef.current;
+    setSelectedArticle(article);
+    // Apply the fallback synchronously so the form is never left in a stale
+    // state, then upgrade to a history default only if this is still the
+    // latest selection (guards against a slow lookup overwriting a newer tap).
+    setQuantity(String(fallbackQty ?? 1));
+    setQtyPrefill(null);
+    triggerSelection();
+    (async () => {
+      const recent = await getQuantityForArticle(article.id);
+      if (token !== selectionTokenRef.current) return;
+      if (recent != null) {
+        setQuantity(String(recent));
+        setQtyPrefill(recent);
+      }
+    })();
+  }
+
   function handleLog() {
     if (!selectedArticle) return;
+    const qty = parseInt(quantity) || 1;
     const body: any = {
       articleId: selectedArticle.id,
       articleName: selectedArticle.name,
-      quantity: parseInt(quantity) || 1,
+      quantity: qty,
       unit: selectedArticle.unit,
       note,
     };
     if (costCenter) body.costCenter = costCenter;
     if (projectCode) body.projectCode = projectCode;
+    // Record the entry so future logs can pre-fill the quantity from history.
+    recordMaterial({
+      articleId: selectedArticle.id,
+      articleName: selectedArticle.name,
+      quantity: qty,
+      unit: selectedArticle.unit,
+      note,
+    }).catch(() => {});
     mutation.mutate(body);
   }
 
@@ -188,11 +223,7 @@ export function MaterialLogScreen({ route, navigation }: any) {
                 styles.articleItem,
                 selectedArticle?.id === article.id ? styles.articleSelected : null,
               ]}
-              onPress={() => {
-                setSelectedArticle(article);
-                setQuantity(String(article.quantity));
-                triggerSelection();
-              }}
+              onPress={() => applyArticleSelection(article, article.quantity)}
               testID={`button-article-${article.id}`}
             >
               <View style={styles.articleInfo}>
@@ -233,9 +264,8 @@ export function MaterialLogScreen({ route, navigation }: any) {
               key={article.id}
               style={styles.searchResultItem}
               onPress={() => {
-                setSelectedArticle(article);
+                applyArticleSelection(article, article.quantity);
                 setSearch('');
-                triggerSelection();
               }}
             >
               <ThemedText variant="body">{article.name}</ThemedText>
@@ -256,6 +286,7 @@ export function MaterialLogScreen({ route, navigation }: any) {
                 onPress={() => {
                   const n = Math.max(1, parseInt(quantity) - 1);
                   setQuantity(String(n));
+                  setQtyPrefill(null);
                   triggerSelection();
                 }}
               >
@@ -264,7 +295,10 @@ export function MaterialLogScreen({ route, navigation }: any) {
               <TextInput
                 style={styles.quantityInput}
                 value={quantity}
-                onChangeText={setQuantity}
+                onChangeText={(t) => {
+                  setQuantity(t);
+                  setQtyPrefill(null);
+                }}
                 keyboardType="number-pad"
                 testID="input-quantity"
               />
@@ -273,12 +307,43 @@ export function MaterialLogScreen({ route, navigation }: any) {
                 onPress={() => {
                   const n = parseInt(quantity) + 1;
                   setQuantity(String(n));
+                  setQtyPrefill(null);
                   triggerSelection();
                 }}
               >
                 <Feather name="plus" size={18} color={Colors.primary} />
               </Pressable>
             </View>
+          </View>
+          {qtyPrefill != null ? (
+            <View style={styles.qtyHint} testID="hint-qty-prefill">
+              <Feather name="zap" size={12} color={Colors.secondary} />
+              <ThemedText variant="caption" color={Colors.textSecondary}>
+                Förifyllt från din senaste registrering: {qtyPrefill}
+              </ThemedText>
+            </View>
+          ) : null}
+          <View style={styles.qtyPresetRow}>
+            <ThemedText variant="caption" color={Colors.textMuted}>Snabbval:</ThemedText>
+            {QUANTITY_PRESETS.map(p => (
+              <Pressable
+                key={p}
+                style={[styles.qtyPresetChip, parseInt(quantity) === p ? styles.qtyPresetChipActive : null]}
+                onPress={() => {
+                  setQuantity(String(p));
+                  setQtyPrefill(null);
+                  triggerSelection();
+                }}
+                testID={`button-qty-preset-${p}`}
+              >
+                <ThemedText
+                  variant="caption"
+                  color={parseInt(quantity) === p ? Colors.textInverse : Colors.primary}
+                >
+                  {p}
+                </ThemedText>
+              </Pressable>
+            ))}
           </View>
           <TextInput
             style={styles.noteInput}
@@ -420,6 +485,30 @@ const createMaterialLogStyles = () => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  qtyHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  qtyPresetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  qtyPresetChip: {
+    minWidth: 36,
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.round,
+    backgroundColor: Colors.infoLight,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  qtyPresetChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
   quantityControls: {
     flexDirection: 'row',

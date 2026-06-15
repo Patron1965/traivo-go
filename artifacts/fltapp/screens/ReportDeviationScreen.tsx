@@ -14,6 +14,12 @@ import { useThemedStyles } from '../context/BrandingContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { apiRequest } from '../lib/query-client';
 import { DEVIATION_CATEGORIES, DeviationCategory } from '../types';
+import { DEVIATION_TEMPLATES, type DeviationTemplate } from '../constants/deviationTemplates';
+import {
+  recordDeviation,
+  getDeviationDefaults,
+  getRecentDescriptionForCategory,
+} from '../utils/smartDefaults';
 
 type Severity = 'low' | 'medium' | 'high' | 'critical';
 
@@ -130,6 +136,8 @@ export function ReportDeviationScreen({ route, navigation }: any) {
   const [aiConfidence, setAiConfidence] = useState<number | null>(null);
   const [aiAccepted, setAiAccepted] = useState(false);
   const hasAutoAnalyzed = useRef(false);
+  const [prefillSource, setPrefillSource] = useState<'history' | 'template' | null>(null);
+  const smartDefaultsApplied = useRef(false);
 
   const mutation = useMutation({
     mutationFn: async (data: any) => {
@@ -161,6 +169,42 @@ export function ReportDeviationScreen({ route, navigation }: any) {
       handleAiAnalyze();
     }
   }, [photoBase64]);
+
+  // Pre-fill from the driver's recent history (most common deviation). Explicit
+  // params from the caller (prefilledCategory) always win, and the values stay
+  // fully editable — nothing is submitted until the driver taps "Skicka".
+  useEffect(() => {
+    if (smartDefaultsApplied.current) return;
+    smartDefaultsApplied.current = true;
+    if (prefilledCategory) return;
+    (async () => {
+      const defaults = await getDeviationDefaults();
+      if (!defaults.category || !(defaults.category in DEVIATION_CATEGORIES)) return;
+      setCategory(defaults.category as DeviationCategory);
+      if (defaults.severity && defaults.severity in SEVERITY_LABELS) {
+        setSeverity(defaults.severity as Severity);
+      }
+      const recentDescription = await getRecentDescriptionForCategory(defaults.category);
+      if (recentDescription) setDescription(recentDescription);
+      setPrefillSource('history');
+    })();
+  }, [prefilledCategory]);
+
+  function handleApplyTemplate(template: DeviationTemplate) {
+    setCategory(template.category);
+    setSeverity(template.severity);
+    setDescription(template.description);
+    setPrefillSource('template');
+    triggerSelection();
+  }
+
+  function handleClearPrefill() {
+    setCategory(prefilledCategory ?? null);
+    setSeverity(null);
+    setDescription('');
+    setPrefillSource(null);
+    triggerImpact(ImpactFeedbackStyle.Light);
+  }
 
   async function handleTakePhoto() {
     try {
@@ -243,6 +287,8 @@ export function ReportDeviationScreen({ route, navigation }: any) {
 
   function handleSubmit() {
     if (!category) return;
+    // Record the entered values so future reports can pre-fill from history.
+    recordDeviation({ category, severity: severity ?? null, description }).catch(() => {});
     mutation.mutate({ category, description, severity });
   }
 
@@ -258,6 +304,45 @@ export function ReportDeviationScreen({ route, navigation }: any) {
       <ThemedText variant="heading" style={styles.title}>
         Rapportera avvikelse
       </ThemedText>
+
+      {prefillSource ? (
+        <View style={styles.prefillHint} testID="banner-prefill">
+          <Feather name="zap" size={14} color={Colors.secondary} />
+          <ThemedText variant="caption" color={Colors.textSecondary} style={{ flex: 1 }}>
+            {prefillSource === 'template'
+              ? 'Förifyllt från mall — kontrollera och ändra vid behov.'
+              : 'Förifyllt från tidigare rapporter — kontrollera och ändra vid behov.'}
+          </ThemedText>
+          <Pressable onPress={handleClearPrefill} hitSlop={8} testID="button-clear-prefill">
+            <ThemedText variant="caption" color={Colors.secondary}>Rensa</ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <ThemedText variant="label" style={styles.sectionLabel}>Snabbmallar</ThemedText>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.templateScroll}
+        contentContainerStyle={styles.templateRow}
+      >
+        {DEVIATION_TEMPLATES.map(template => (
+          <Pressable
+            key={template.id}
+            style={[
+              styles.templateChip,
+              category === template.category && prefillSource === 'template'
+                ? styles.templateChipActive
+                : null,
+            ]}
+            onPress={() => handleApplyTemplate(template)}
+            testID={`button-template-${template.id}`}
+          >
+            <Feather name={template.icon as any} size={14} color={Colors.primary} />
+            <ThemedText variant="caption" color={Colors.primary}>{template.label}</ThemedText>
+          </Pressable>
+        ))}
+      </ScrollView>
 
       <Card style={styles.photoSection}>
         <ThemedText variant="label" style={styles.sectionLabel}>Foto</ThemedText>
@@ -397,7 +482,10 @@ export function ReportDeviationScreen({ route, navigation }: any) {
         placeholder="Beskriv avvikelsen..."
         placeholderTextColor={Colors.textMuted}
         value={description}
-        onChangeText={setDescription}
+        onChangeText={(t) => {
+          setDescription(t);
+          if (prefillSource) setPrefillSource(null);
+        }}
         multiline
         numberOfLines={4}
         textAlignVertical="top"
@@ -438,6 +526,39 @@ const createReportDeviationStyles = () => StyleSheet.create({
   },
   sectionLabel: {
     marginBottom: Spacing.md,
+  },
+  prefillHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.infoLight,
+    borderRadius: BorderRadius.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.lg,
+  },
+  templateScroll: {
+    marginBottom: Spacing.xl,
+  },
+  templateRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    paddingRight: Spacing.lg,
+  },
+  templateChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.round,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  templateChipActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.infoLight,
   },
   photoSection: {
     marginBottom: Spacing.xl,
