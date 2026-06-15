@@ -23,6 +23,7 @@ import { Card } from '../components/Card';
 import { StatusBadge } from '../components/StatusBadge';
 import { Colors, Spacing, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { apiRequest } from '../lib/query-client';
 import { estimateTravelMinutes, formatTravelTime } from '../lib/travel-time';
 import { formatDuration } from '../lib/format';
@@ -48,9 +49,16 @@ function getStatusProgress(status: OrderStatus): number {
 
 function PulsingSwipeHint({ label }: { label: string }) {
   const styles = useThemedStyles(createOrdersStyles);
+  const reducedMotion = useReducedMotion();
   const pulseAnim = useRef(new RNAnimated.Value(1)).current;
 
   useEffect(() => {
+    // Decorative swipe affordance — keep it fully visible but static when
+    // reduced motion is requested.
+    if (reducedMotion) {
+      pulseAnim.setValue(1);
+      return;
+    }
     const anim = RNAnimated.loop(
       RNAnimated.sequence([
         RNAnimated.timing(pulseAnim, { toValue: 0.4, duration: 1200, useNativeDriver: true }),
@@ -59,7 +67,7 @@ function PulsingSwipeHint({ label }: { label: string }) {
     );
     anim.start();
     return () => anim.stop();
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <RNAnimated.View style={[styles.swipeHintAnimated, { opacity: pulseAnim }]}>

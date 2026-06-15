@@ -14,6 +14,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUrgentJob } from '../../context/UrgentJobContext';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { URGENT_DECLINE_REASONS } from '../../types';
 
 const RESPONSE_TIMEOUT_SECONDS = 60;
@@ -29,6 +30,7 @@ export function UrgentJobModal() {
   const [countdown, setCountdown] = useState(RESPONSE_TIMEOUT_SECONDS);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (incomingJob) {
@@ -51,15 +53,7 @@ export function UrgentJobModal() {
         }
       }, 1000);
 
-      const anim = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.3, duration: 400, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1.0, duration: 400, useNativeDriver: true }),
-        ])
-      );
-      anim.start();
       return () => {
-        anim.stop();
         if (countdownRef.current) clearInterval(countdownRef.current);
       };
     } else {
@@ -68,7 +62,26 @@ export function UrgentJobModal() {
         countdownRef.current = null;
       }
     }
-  }, [incomingJob, pulseAnim]);
+  }, [incomingJob]);
+
+  // The countdown above is essential; the attention pulse is decorative, so it
+  // lives in its own effect that also depends on reducedMotion — this way a
+  // reduce-motion toggle starts/stops the loop on an already-open modal without
+  // resetting the countdown or modal phase.
+  useEffect(() => {
+    if (!incomingJob || reducedMotion) {
+      pulseAnim.setValue(1);
+      return;
+    }
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.3, duration: 400, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1.0, duration: 400, useNativeDriver: true }),
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [incomingJob, reducedMotion, pulseAnim]);
 
   if (!incomingJob) return null;
 

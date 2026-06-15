@@ -6,6 +6,7 @@ import * as Speech from 'expo-speech';
 import { triggerNotification, triggerImpact, NotificationFeedbackType, ImpactFeedbackStyle } from '../lib/haptics';
 import { apiRequest } from '../lib/query-client';
 import { openMapNavigation } from '../lib/navigation-links';
+import { useReducedMotion } from './useReducedMotion';
 import type { Order } from '../types';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -97,6 +98,7 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
   const overlayPulseAnim = useRef(new Animated.Value(1)).current;
   const localTranscriptRef = useRef<string>('');
   const speechRecognitionRef = useRef<SpeechRecognition | null>(null);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     return () => {
@@ -344,6 +346,11 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
   }
 
   function startPulseAnimation() {
+    // Respect reduced motion: keep the mic indicator static instead of pulsing.
+    if (reducedMotion) {
+      pulseAnim.setValue(1);
+      return;
+    }
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, { toValue: 1.15, duration: 600, useNativeDriver: true }),
@@ -353,6 +360,10 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
   }
 
   function startOverlayPulseAnimation() {
+    if (reducedMotion) {
+      overlayPulseAnim.setValue(1);
+      return;
+    }
     Animated.loop(
       Animated.sequence([
         Animated.timing(overlayPulseAnim, { toValue: 1.2, duration: 800, useNativeDriver: true }),

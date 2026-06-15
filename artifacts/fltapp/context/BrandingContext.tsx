@@ -2,14 +2,35 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
-import { setBrandColors, resetBrandColors, setDarkMode, PLANNIX_DEFAULT_BRAND_COLORS, BrandColors } from '../constants/theme';
+import {
+  setBrandColors,
+  resetBrandColors,
+  setDarkMode,
+  setTextScale,
+  setHighContrast as setHighContrastStore,
+  PLANNIX_DEFAULT_BRAND_COLORS,
+  BrandColors,
+} from '../constants/theme';
 import { useAuth } from './AuthContext';
 
 export type TenantBrandingColors = BrandColors;
 
 export type ThemePreference = 'auto' | 'light' | 'dark';
 
+/** User-facing text-size choices and their typography scale multipliers. */
+export type TextSizePreference = 'small' | 'medium' | 'large' | 'xlarge';
+
+export const TEXT_SIZE_SCALE: Record<TextSizePreference, number> = {
+  small: 0.9,
+  medium: 1,
+  large: 1.15,
+  xlarge: 1.3,
+};
+
 const THEME_PREF_KEY = '@traivo_theme_preference';
+const TEXT_SIZE_KEY = '@traivo_text_size';
+const HIGH_CONTRAST_KEY = '@traivo_high_contrast';
+const REDUCE_MOTION_KEY = '@traivo_reduce_motion';
 
 export interface TenantBranding {
   tenantId: string;
@@ -49,6 +70,14 @@ interface BrandingContextValue {
   isDark: boolean;
   themePreference: ThemePreference;
   setThemePreference: (pref: ThemePreference) => void;
+  // Accessibility & readability
+  textSize: TextSizePreference;
+  setTextSize: (pref: TextSizePreference) => void;
+  textScale: number;
+  highContrast: boolean;
+  setHighContrast: (on: boolean) => void;
+  reduceMotion: boolean;
+  setReduceMotion: (on: boolean) => void;
 }
 
 const BrandingContext = createContext<BrandingContextValue>({
@@ -58,6 +87,13 @@ const BrandingContext = createContext<BrandingContextValue>({
   isDark: false,
   themePreference: 'auto',
   setThemePreference: () => {},
+  textSize: 'medium',
+  setTextSize: () => {},
+  textScale: 1,
+  highContrast: false,
+  setHighContrast: () => {},
+  reduceMotion: false,
+  setReduceMotion: () => {},
 });
 
 export function useBranding() {
@@ -71,6 +107,27 @@ export function useIsDark(): boolean {
 export function useThemePreference(): [ThemePreference, (pref: ThemePreference) => void] {
   const { themePreference, setThemePreference } = useContext(BrandingContext);
   return [themePreference, setThemePreference];
+}
+
+export function useTextSize(): [TextSizePreference, (pref: TextSizePreference) => void] {
+  const { textSize, setTextSize } = useContext(BrandingContext);
+  return [textSize, setTextSize];
+}
+
+export function useHighContrast(): [boolean, (on: boolean) => void] {
+  const { highContrast, setHighContrast } = useContext(BrandingContext);
+  return [highContrast, setHighContrast];
+}
+
+/**
+ * User-set "reduce motion" override. Defaults to false (follow the OS setting);
+ * when true it forces reduced motion regardless of the system preference. The
+ * effective value should be read via the `useReducedMotion` hook, which ORs this
+ * with the platform accessibility setting.
+ */
+export function useReduceMotionPref(): [boolean, (on: boolean) => void] {
+  const { reduceMotion, setReduceMotion } = useContext(BrandingContext);
+  return [reduceMotion, setReduceMotion];
 }
 
 /**
@@ -93,7 +150,12 @@ export function useThemedStyles<T>(factory: (colors: TenantBrandingColors) => T)
   const ctx = useContext(BrandingContext);
   const colors = ctx.branding.colors;
   const isDark = ctx.isDark;
-  return useMemo(() => factory(colors), [colors, isDark, factory]);
+  // textScale + highContrast are included so factories that read FontSize.* /
+  // Colors.* getters recompute when the user changes those accessibility
+  // settings (the getters resolve against the mutable theme stores).
+  const textScale = ctx.textScale;
+  const highContrast = ctx.highContrast;
+  return useMemo(() => factory(colors), [colors, isDark, textScale, highContrast, factory]);
 }
 
 function colorsEqual(a: TenantBrandingColors, b: TenantBrandingColors): boolean {
@@ -173,13 +235,62 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  // Keep the mutable theme store in sync with isDark so that Colors getters
-  // return the correct values during the next styled factory evaluation.
+  // --- Accessibility & readability preferences ---
+  const [textSize, setTextSizeState] = useState<TextSizePreference>('medium');
+  const [highContrast, setHighContrastState] = useState(false);
+  const [reduceMotion, setReduceMotionState] = useState(false);
+
+  const textScale = TEXT_SIZE_SCALE[textSize];
+
+  // Keep the mutable theme stores in sync DURING render (not in an effect).
+  // React renders this provider before its children, so syncing here guarantees
+  // that any child calling useThemedStyles in the same render pass reads the
+  // fresh scaled FontSize.* / high-contrast / dark Colors.* values. An effect
+  // would run only after children had already recomputed their memoized styles
+  // against the stale store, leaving the toggles visually inert until the next
+  // unrelated re-render. These setters are cheap, idempotent assignments.
+  setDarkMode(isDark);
+  setTextScale(textScale);
+  setHighContrastStore(highContrast);
+
+  const setTextSize = useCallback(async (pref: TextSizePreference) => {
+    setTextSizeState(pref);
+    try {
+      await AsyncStorage.setItem(TEXT_SIZE_KEY, pref);
+    } catch {}
+  }, []);
+
+  const setHighContrast = useCallback(async (on: boolean) => {
+    setHighContrastState(on);
+    try {
+      await AsyncStorage.setItem(HIGH_CONTRAST_KEY, on ? '1' : '0');
+    } catch {}
+  }, []);
+
+  const setReduceMotion = useCallback(async (on: boolean) => {
+    setReduceMotionState(on);
+    try {
+      await AsyncStorage.setItem(REDUCE_MOTION_KEY, on ? '1' : '0');
+    } catch {}
+  }, []);
+
+  // Restore persisted accessibility preferences on startup.
   useEffect(() => {
-    setDarkMode(isDark);
-    // Force a branding state update so useThemedStyles re-runs its factory.
-    setBrandingState(prev => ({ ...prev }));
-  }, [isDark]);
+    (async () => {
+      try {
+        const [size, contrast, motion] = await Promise.all([
+          AsyncStorage.getItem(TEXT_SIZE_KEY),
+          AsyncStorage.getItem(HIGH_CONTRAST_KEY),
+          AsyncStorage.getItem(REDUCE_MOTION_KEY),
+        ]);
+        if (size === 'small' || size === 'medium' || size === 'large' || size === 'xlarge') {
+          setTextSizeState(size);
+        }
+        if (contrast === '1') setHighContrastState(true);
+        if (motion === '1') setReduceMotionState(true);
+      } catch {}
+    })();
+  }, []);
 
   const tenantId = user?.tenantId || null;
 
@@ -307,7 +418,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   }, [applyBranding]);
 
   return (
-    <BrandingContext.Provider value={{ branding, isLoading, refresh: loadBranding, isDark, themePreference, setThemePreference }}>
+    <BrandingContext.Provider value={{ branding, isLoading, refresh: loadBranding, isDark, themePreference, setThemePreference, textSize, setTextSize, textScale, highContrast, setHighContrast, reduceMotion, setReduceMotion }}>
       {children}
     </BrandingContext.Provider>
   );

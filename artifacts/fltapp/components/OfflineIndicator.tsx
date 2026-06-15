@@ -66,7 +66,13 @@ export function OfflineIndicator() {
   }[syncState];
 
   return (
-    <View style={[styles.container, { backgroundColor: config.bg }]}>
+    <View
+      style={[styles.container, { backgroundColor: config.bg }]}
+      accessible
+      accessibilityRole="text"
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={config.text}
+    >
       <Feather name={config.icon} size={14} color={Colors.textInverse} />
       <ThemedText variant="caption" color={Colors.textInverse} style={styles.text}>
         {config.text}

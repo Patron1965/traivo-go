@@ -9,6 +9,7 @@ import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system';
 import { Feather } from '@expo/vector-icons';
 import { ThemedText } from '../components/ThemedText';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { Card } from '../components/Card';
 import { Colors, Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
@@ -52,6 +53,7 @@ export function TodoScreen() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const recordingRef = useRef<Audio.Recording | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotion();
 
   useFocusEffect(
     useCallback(() => {
@@ -60,17 +62,20 @@ export function TodoScreen() {
   );
 
   useEffect(() => {
-    if (isRecording) {
-      Animated.loop(
+    // Recording pulse is decorative; the red dot + "spelar in" text already
+    // convey the state, so skip the loop under reduced motion.
+    if (isRecording && !reducedMotion) {
+      const anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, { toValue: 1.2, duration: 600, useNativeDriver: true }),
           Animated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
         ])
-      ).start();
-    } else {
-      pulseAnim.setValue(1);
+      );
+      anim.start();
+      return () => anim.stop();
     }
-  }, [isRecording, pulseAnim]);
+    pulseAnim.setValue(1);
+  }, [isRecording, pulseAnim, reducedMotion]);
 
   const persist = useCallback(async (items: TodoItem[]) => {
     setTodos(items);

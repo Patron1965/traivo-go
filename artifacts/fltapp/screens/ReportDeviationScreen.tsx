@@ -11,6 +11,7 @@ import { ThemedText } from '../components/ThemedText';
 import { Card } from '../components/Card';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { apiRequest } from '../lib/query-client';
 import { DEVIATION_CATEGORIES, DeviationCategory } from '../types';
 
@@ -32,8 +33,14 @@ const SEVERITY_COLORS: Record<Severity, string> = {
 
 function SkeletonLine({ width, height = 14, style }: { width: number | string; height?: number; style?: any }) {
   const shimmer = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
+    // Decorative shimmer — settle to a static mid opacity when reduced motion.
+    if (reducedMotion) {
+      shimmer.setValue(0.5);
+      return;
+    }
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(shimmer, { toValue: 1, duration: 800, useNativeDriver: true }),
@@ -42,7 +49,7 @@ function SkeletonLine({ width, height = 14, style }: { width: number | string; h
     );
     anim.start();
     return () => anim.stop();
-  }, []);
+  }, [reducedMotion]);
 
   const opacity = shimmer.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.7] });
 

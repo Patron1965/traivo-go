@@ -12,12 +12,26 @@ import { triggerHaptic } from '../utils/haptics';
 import { ThemedText } from '../components/ThemedText';
 import { Card } from '../components/Card';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
-import { useThemedStyles, useThemePreference } from '../context/BrandingContext';
+import {
+  useThemedStyles,
+  useThemePreference,
+  useTextSize,
+  useHighContrast,
+  useReduceMotionPref,
+  TextSizePreference,
+} from '../context/BrandingContext';
 
 const MAP_APP_OPTIONS: { value: MapApp; label: string; icon: string }[] = [
   { value: 'google', label: 'Google Maps', icon: 'map' },
   { value: 'apple', label: 'Apple Maps', icon: 'compass' },
   { value: 'waze', label: 'Waze', icon: 'navigation' },
+];
+
+const TEXT_SIZE_OPTIONS: { value: TextSizePreference; label: string; sample: number }[] = [
+  { value: 'small', label: 'Liten', sample: 13 },
+  { value: 'medium', label: 'Normal', sample: 15 },
+  { value: 'large', label: 'Stor', sample: 18 },
+  { value: 'xlarge', label: 'Störst', sample: 21 },
 ];
 
 export function SettingsScreen({ navigation }: { navigation: any }) {
@@ -29,6 +43,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
   const { preferences, updatePreference } = usePreferences();
   const { isTracking, startTracking, stopTracking, batteryLevel, lowBattery } = useGpsTracking();
   const [themePreference, setThemePreference] = useThemePreference();
+  const [textSize, setTextSize] = useTextSize();
+  const [highContrast, setHighContrast] = useHighContrast();
+  const [reduceMotion, setReduceMotion] = useReduceMotionPref();
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
 
@@ -113,6 +130,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             onValueChange={handleGpsToggle}
             trackColor={{ false: Colors.border, true: Colors.primary }}
             thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="GPS-spårning"
             testID="switch-gps"
           />
         </View>
@@ -147,6 +166,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             onValueChange={(v) => handleToggle('notifications', 'pushEnabled', v)}
             trackColor={{ false: Colors.border, true: Colors.primary }}
             thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Push-notiser"
             testID="switch-notifications"
           />
         </View>
@@ -192,6 +213,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             onValueChange={(v) => handleToggle('hapticFeedback', 'hapticFeedback', v)}
             trackColor={{ false: Colors.border, true: Colors.primary }}
             thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Haptisk feedback"
             testID="switch-haptic"
           />
         </View>
@@ -213,6 +236,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 key={opt.value}
                 style={[styles.appearanceButton, themePreference === opt.value ? styles.appearanceButtonActive : null]}
                 onPress={() => setThemePreference(opt.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: themePreference === opt.value }}
+                accessibilityLabel={`Utseende ${opt.label}`}
                 testID={`button-appearance-${opt.value}`}
               >
                 <Feather
@@ -230,6 +256,112 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
               </Pressable>
             ))}
           </View>
+        </View>
+      </Card>
+
+      <ThemedText variant="caption" color={Colors.textSecondary} style={styles.sectionLabel}>
+        TILLGÄNGLIGHET
+      </ThemedText>
+      <Card style={styles.sectionCard}>
+        <View style={styles.textSizeSection}>
+          <View style={styles.settingLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: Colors.infoLight }]}>
+              <Feather name="type" size={16} color={Colors.primary} />
+            </View>
+            <View style={styles.settingText}>
+              <ThemedText variant="body">Textstorlek</ThemedText>
+              <ThemedText variant="caption" color={Colors.textSecondary}>
+                Förstora texten i hela appen
+              </ThemedText>
+            </View>
+          </View>
+          <View
+            style={styles.textSizeSelector}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Textstorlek"
+          >
+            {TEXT_SIZE_OPTIONS.map(opt => {
+              const active = textSize === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  style={[styles.textSizeButton, active ? styles.textSizeButtonActive : null]}
+                  onPress={() => {
+                    triggerHaptic('light');
+                    setTextSize(opt.value);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Textstorlek ${opt.label}`}
+                  testID={`button-textsize-${opt.value}`}
+                >
+                  <ThemedText
+                    variant="body"
+                    color={active ? Colors.primary : Colors.textSecondary}
+                    style={[
+                      { fontSize: opt.sample, lineHeight: opt.sample + 4 },
+                      active ? styles.textSizeLetterActive : null,
+                    ]}
+                  >
+                    A
+                  </ThemedText>
+                  <ThemedText
+                    variant="caption"
+                    color={active ? Colors.primary : Colors.textMuted}
+                    style={active ? styles.textSizeLabelActive : undefined}
+                  >
+                    {opt.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.settingRow}>
+          <View style={styles.settingLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: Colors.warningLight }]}>
+              <Feather name="sun" size={16} color={Colors.warning} />
+            </View>
+            <View style={styles.settingText}>
+              <ThemedText variant="body">Högkontrastläge</ThemedText>
+              <ThemedText variant="caption" color={Colors.textSecondary}>
+                Tydligare färger för starkt solljus
+              </ThemedText>
+            </View>
+          </View>
+          <Switch
+            value={highContrast}
+            onValueChange={(v) => { triggerHaptic('light'); setHighContrast(v); }}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Högkontrastläge"
+            testID="switch-high-contrast"
+          />
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.settingRow}>
+          <View style={styles.settingLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: '#F0E6FF' }]}>
+              <Feather name="zap-off" size={16} color="#7C3AED" />
+            </View>
+            <View style={styles.settingText}>
+              <ThemedText variant="body">Minska rörelse</ThemedText>
+              <ThemedText variant="caption" color={Colors.textSecondary}>
+                Stäng av animationer som inte behövs
+              </ThemedText>
+            </View>
+          </View>
+          <Switch
+            value={reduceMotion}
+            onValueChange={(v) => { triggerHaptic('light'); setReduceMotion(v); }}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Minska rörelse"
+            testID="switch-reduce-motion"
+          />
         </View>
       </Card>
 
@@ -260,6 +392,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 triggerHaptic('light');
                 updateSetting('autoLockMinutes', minutes);
               }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: settings.autoLockMinutes === minutes }}
+              accessibilityLabel={`Lås automatiskt efter ${minutes} minuter`}
               testID={`button-autolock-${minutes}`}
             >
               <ThemedText
@@ -293,6 +428,9 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
                 settings.mapApp === opt.value ? styles.mapAppButtonActive : null,
               ]}
               onPress={() => updateSetting('mapApp', opt.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: settings.mapApp === opt.value }}
+              accessibilityLabel={`Kartapp ${opt.label}`}
               testID={`button-map-${opt.value}`}
             >
               <Feather
@@ -333,6 +471,8 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             onValueChange={(v) => handleToggle('offlineMode', null, v)}
             trackColor={{ false: Colors.border, true: Colors.primary }}
             thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Offline-läge"
             testID="switch-offline"
           />
         </View>
@@ -499,6 +639,36 @@ const createSettingsStyles = () => StyleSheet.create({
     backgroundColor: Colors.primary + '12',
   },
   appearanceLabelActive: {
+    fontFamily: 'Inter_600SemiBold',
+  },
+  textSizeSection: {
+    paddingVertical: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  textSizeSelector: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  textSizeButton: {
+    flex: 1,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
+    gap: 2,
+    minHeight: 64,
+  },
+  textSizeButtonActive: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '12',
+  },
+  textSizeLetterActive: {
+    fontFamily: 'Inter_700Bold',
+  },
+  textSizeLabelActive: {
     fontFamily: 'Inter_600SemiBold',
   },
   iconCircle: {

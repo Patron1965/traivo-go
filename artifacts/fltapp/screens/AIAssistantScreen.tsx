@@ -11,6 +11,7 @@ import * as FileSystem from 'expo-file-system';
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { apiRequest } from '../lib/query-client';
 import { getSessionToken } from '../lib/secure-session';
 import type { Order } from '../types';
@@ -39,11 +40,14 @@ const QUICK_ACTIONS = [
 
 function TypingIndicator() {
   const styles = useThemedStyles(createAiAssistantStyles);
+  const reducedMotion = useReducedMotion();
   const dot1 = useRef(new Animated.Value(0.3)).current;
   const dot2 = useRef(new Animated.Value(0.3)).current;
   const dot3 = useRef(new Animated.Value(0.3)).current;
 
   useEffect(() => {
+    // Decorative looping dots — hold them static when reduced motion is on.
+    if (reducedMotion) return;
     const animate = (dot: Animated.Value, delay: number) =>
       Animated.loop(
         Animated.sequence([
@@ -57,7 +61,7 @@ function TypingIndicator() {
     const a3 = animate(dot3, 400);
     a1.start(); a2.start(); a3.start();
     return () => { a1.stop(); a2.stop(); a3.stop(); };
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <View style={styles.typingContainer}>

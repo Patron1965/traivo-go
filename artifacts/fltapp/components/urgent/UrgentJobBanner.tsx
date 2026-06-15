@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useUrgentJob } from '../../context/UrgentJobContext';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 const STATUS_LABELS: Record<string, string> = {
   accepted: 'Accepterat',
@@ -16,10 +17,13 @@ export function UrgentJobBanner() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<any>();
   const { activeJob, activeJobStatus } = useUrgentJob();
+  const reducedMotion = useReducedMotion();
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (activeJob) {
+    // Skip the attention pulse when reduced motion is requested; the icon stays
+    // fully opaque (still visible, just not blinking).
+    if (activeJob && !reducedMotion) {
       const anim = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, { toValue: 0.7, duration: 600, useNativeDriver: true }),
@@ -29,7 +33,8 @@ export function UrgentJobBanner() {
       anim.start();
       return () => anim.stop();
     }
-  }, [activeJob, pulseAnim]);
+    pulseAnim.setValue(1);
+  }, [activeJob, pulseAnim, reducedMotion]);
 
   if (!activeJob || !activeJobStatus || activeJobStatus === 'completed' || activeJobStatus === 'declined') {
     return null;
@@ -45,6 +50,9 @@ export function UrgentJobBanner() {
     <Pressable
       style={[styles.banner, { paddingTop: insets.top + 4, minHeight: insets.top + 48 }]}
       onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={`Akut uppdrag: ${activeJob.type}, ${activeJob.address}, ${statusLabel}`}
+      accessibilityHint="Öppnar uppdragsdetaljer"
       testID="urgent-job-banner"
     >
       <Animated.View style={{ opacity: pulseAnim }}>
