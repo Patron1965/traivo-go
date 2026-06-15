@@ -19,9 +19,13 @@ const BATTERY_LOW_THRESHOLD = 0.2;
 const BATTERY_CRITICAL_THRESHOLD = 0.1;
 const SPEED_THRESHOLD = 2;
 const GPS_ENABLED_KEY = '@gps_tracking_enabled';
-const POSITION_BUFFER_KEY = '@gps_position_buffer';
-const MAX_BUFFER_SIZE = 100;
-const MAX_SEND_RETRIES = 2;
+// POSITION_BUFFER_KEY/MAX_BUFFER_SIZE/MAX_SEND_RETRIES samt buffert- och
+// sändhjälparna nedan exporteras enbart som testsömmar för enhetstesterna
+// (utils kring offline-buffring av GPS-positioner). Appkoden använder dem via
+// modulens interna anrop — exporten ändrar inget beteende.
+export const POSITION_BUFFER_KEY = '@gps_position_buffer';
+export const MAX_BUFFER_SIZE = 100;
+export const MAX_SEND_RETRIES = 2;
 const RETRY_DELAY_MS = 3000;
 const GEOFENCE_RADIUS_METERS = 100;
 
@@ -199,7 +203,7 @@ async function getCurrentPositionGlobal(): Promise<GpsPosition | null> {
   }
 }
 
-async function bufferPosition(position: GpsPosition) {
+export async function bufferPosition(position: GpsPosition) {
   try {
     const raw = await AsyncStorage.getItem(POSITION_BUFFER_KEY);
     const buffer: GpsPosition[] = raw ? JSON.parse(raw) : [];
@@ -209,7 +213,7 @@ async function bufferPosition(position: GpsPosition) {
   } catch {}
 }
 
-async function flushPositionBuffer() {
+export async function flushPositionBuffer() {
   try {
     const raw = await AsyncStorage.getItem(POSITION_BUFFER_KEY);
     if (!raw) return;
@@ -233,7 +237,7 @@ async function flushPositionBuffer() {
   } catch {}
 }
 
-async function sendPositionGlobal(position: GpsPosition, retries = MAX_SEND_RETRIES) {
+export async function sendPositionGlobal(position: GpsPosition, retries = MAX_SEND_RETRIES) {
   try {
     await apiRequest('POST', '/api/mobile/position', {
       latitude: position.latitude,

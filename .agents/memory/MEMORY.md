@@ -9,6 +9,7 @@
 - [Socket.IO "Invalid namespace"](socketio-namespace-base-path.md) — io() uses the URL pathname as the namespace; a base-path-suffixed origin breaks WS while HTTP still works. Hand io() a bare origin.
 - [Order status flows (lib vs OrderDetail)](order-status-flows.md) — two intentional next-status engines; don't "unify" OrderDetail into lib, and keep terminal-status lists (impossible/failed) in sync across both.
 - [Expo Go native version match](expo-go-native-module-version-match.md) — a JS dep a major behind the SDK's bundled native (e.g. flash-list v1 vs v2) crashes "View config not found" in Expo Go though dev passes; align to bundledNativeModules.json.
+- [fltapp vitest setup](fltapp-vitest-setup.md) — tests run node env mocking the RN layer (not jsdom/preset); offlineQueue needs resetModules per test; useGpsTracking exports are test seams, don't delete as unused.
 - [PDF/CSV report export](report-export.md) — fltapp pins expo-file-system v18 (legacy IO on main entry; v19 moves it to /legacy); CSV uses `;`+BOM for Swedish Excel + formula-injection guard.
 - [Tablet adaptation](tablet-adaptation.md) — tablet UI is an additive layer gated on isTabletLandscape; every branch's false-side must equal the original phone value; RN-web hover is free on touch; keyboard is web-only; gate orderId-null queries.
 - [Offline queue single system](offline-queue-single-system.md) — offlineQueue is the ONE mutation queue; useOfflineSync is just a count subscriber; photoUploadQueue is separate; don't rename brand-neutral AsyncStorage keys.
