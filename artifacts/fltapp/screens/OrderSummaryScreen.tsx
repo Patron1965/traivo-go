@@ -28,6 +28,25 @@ import type { Order, SubStep, Deviation, OrderStatus } from '../types';
 
 const COMMENT_MAX_LENGTH = 500;
 
+type PhotoTag = 'fore' | 'under' | 'efter' | 'avvikelse';
+
+interface DocPhoto {
+  id: number;
+  taskRef: string | null;
+  contextLabel: string | null;
+  tag: PhotoTag | null;
+  clientId: string;
+  base64Data: string;
+  createdAt: string;
+}
+
+const PHOTO_TAG_LABELS: Record<PhotoTag, string> = {
+  fore: 'Före',
+  under: 'Under',
+  efter: 'Efter',
+  avvikelse: 'Avvikelse',
+};
+
 interface TimeEntry {
   id: number;
   orderId: string;
@@ -88,12 +107,20 @@ export function OrderSummaryScreen({ route, navigation }: any) {
     staleTime: 15000,
   });
 
+  const docPhotosKey = `/api/mobile/orders/${orderId}/photos`;
+  const { data: docPhotosResp } = useQuery<{ photos: DocPhoto[] }>({
+    queryKey: [docPhotosKey],
+    queryFn: () => apiRequest('GET', `/api/mobile/orders/${orderId}/photos`),
+    staleTime: 15000,
+  });
+
   // Always reflect the latest server truth when returning to this screen.
   useFocusEffect(
     useCallback(() => {
       queryClient.invalidateQueries({ queryKey: [orderQueryKey] });
       queryClient.invalidateQueries({ queryKey: [timeEntriesKey] });
-    }, [queryClient, orderQueryKey, timeEntriesKey]),
+      queryClient.invalidateQueries({ queryKey: [docPhotosKey] });
+    }, [queryClient, orderQueryKey, timeEntriesKey, docPhotosKey]),
   );
 
   const [commentText, setCommentText] = useState('');
@@ -141,6 +168,7 @@ export function OrderSummaryScreen({ route, navigation }: any) {
 
   const deviations = useMemo<Deviation[]>(() => order?.deviations ?? [], [order]);
   const photos = useMemo<string[]>(() => order?.photos ?? [], [order]);
+  const docPhotos = useMemo<DocPhoto[]>(() => docPhotosResp?.photos ?? [], [docPhotosResp]);
 
   // Time on site = on_site + working durations (everything except travel), plus
   // live elapsed for any still-open entry.
@@ -470,6 +498,57 @@ export function OrderSummaryScreen({ route, navigation }: any) {
           )}
         </Card>
 
+        {/* Documentation photos (tagged) */}
+        {docPhotos.length > 0 ? (
+          <Card style={s.sectionCard}>
+            <View style={s.rowBetween}>
+              <View style={s.rowLeft}>
+                <Feather name="image" size={18} color={Colors.secondary} />
+                <ThemedText variant="body" style={s.rowLeftText}>
+                  Dokumentationsfoton
+                </ThemedText>
+              </View>
+              <View style={[s.countPill, { backgroundColor: Colors.secondary }]}>
+                <ThemedText variant="caption" color={Colors.textInverse} style={s.countPillText}>
+                  {docPhotos.length}
+                </ThemedText>
+              </View>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={s.photoGrid}
+            >
+              {docPhotos.map((p, idx) => (
+                <View key={p.clientId ?? p.id} style={s.docPhotoItem}>
+                  <Image
+                    source={{ uri: `data:image/jpeg;base64,${p.base64Data}` }}
+                    style={s.photoThumb}
+                    testID={`doc-photo-thumb-${idx}`}
+                  />
+                  {p.tag ? (
+                    <View style={s.docPhotoTagBadge}>
+                      <ThemedText variant="caption" color={Colors.textInverse} style={s.docPhotoTagText}>
+                        {PHOTO_TAG_LABELS[p.tag]}
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                  {p.contextLabel ? (
+                    <ThemedText
+                      variant="caption"
+                      color={Colors.textMuted}
+                      style={s.docPhotoCaption}
+                      numberOfLines={1}
+                    >
+                      {p.contextLabel}
+                    </ThemedText>
+                  ) : null}
+                </View>
+              ))}
+            </ScrollView>
+          </Card>
+        ) : null}
+
         {/* Time on site + performer */}
         <Card style={s.sectionCard}>
           <View style={s.metaRow}>
@@ -689,6 +768,28 @@ const createSummaryStyles = () =>
       height: 72,
       borderRadius: BorderRadius.md,
       backgroundColor: Colors.border,
+    },
+    docPhotoItem: {
+      width: 72,
+      alignItems: 'center',
+    },
+    docPhotoTagBadge: {
+      position: 'absolute',
+      top: Spacing.xs,
+      left: Spacing.xs,
+      paddingHorizontal: Spacing.xs,
+      paddingVertical: 2,
+      borderRadius: BorderRadius.sm,
+      backgroundColor: Colors.secondary,
+    },
+    docPhotoTagText: {
+      fontSize: FontSize.xs,
+      fontWeight: '700',
+    },
+    docPhotoCaption: {
+      marginTop: Spacing.xs,
+      maxWidth: 72,
+      textAlign: 'center',
     },
     emptyHint: {
       marginTop: Spacing.sm,

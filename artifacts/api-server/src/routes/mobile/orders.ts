@@ -14,7 +14,14 @@ import {
 
 const router = Router();
 
-async function verifyOrderAccess(orderId: string, driverId: string, req: any): Promise<boolean> {
+// Tri-state access check: true = allowed, false = explicitly denied,
+// 'unknown' = could not determine (upstream outage / network error). Callers
+// must map 'unknown' to 503 (retryable) rather than 403 so the offline outbox
+// does not treat a transient upstream failure as a permanent rejection and
+// delete queued photos.
+type OrderAccess = true | false | 'unknown';
+
+async function verifyOrderAccess(orderId: string, driverId: string, req: any): Promise<OrderAccess> {
   if (IS_MOCK_MODE) {
     const order = findMockOrder(orderId);
     if (!order) return false;
@@ -31,9 +38,13 @@ async function verifyOrderAccess(orderId: string, driverId: string, req: any): P
       method: 'GET',
       headers: getAuthHeader(req),
     });
-    return status === 200;
+    if (status === 200) return true;
+    // Clear client-side denials are authoritative.
+    if (status === 401 || status === 403 || status === 404) return false;
+    // Any other status (e.g. 5xx) is an upstream problem, not a denial.
+    return 'unknown';
   } catch {
-    return false;
+    return 'unknown';
   }
 }
 
@@ -741,8 +752,12 @@ router.post('/inspections/:orderId/photos', async (req, res) => {
   const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
   const driverId = String(res.locals.mobileResourceId);
 
-  const hasAccess = await verifyOrderAccess(orderId, driverId, req);
-  if (!hasAccess) {
+  const access = await verifyOrderAccess(orderId, driverId, req);
+  if (access === 'unknown') {
+    res.status(503).json({ error: 'Kunde inte verifiera åtkomst just nu, försök igen' });
+    return;
+  }
+  if (!access) {
     res.status(403).json({ error: 'Åtkomst nekad till denna order' });
     return;
   }
@@ -837,6 +852,136 @@ router.post('/orders/:id/confirm-photo', async (req, res) => {
     });
     res.status(status).json(data);
   } catch { res.status(503).json({ error: 'Kunde inte bekräfta foto.' }); }
+});
+
+const ALLOWED_PHOTO_TAGS = ['fore', 'under', 'efter', 'avvikelse'];
+const MAX_ORDER_PHOTO_SIZE = 5 * 1024 * 1024;
+
+// Batch upload of order/task photos. Idempotent: each photo carries a stable
+// client_id and ON CONFLICT DO NOTHING guarantees no duplicate rows when the
+// offline outbox retries an upload whose response was lost.
+router.post('/orders/:id/photos', async (req, res) => {
+  const orderId = req.params.id;
+  const { photos } = req.body;
+
+  if (!photos || !Array.isArray(photos) || photos.length === 0) {
+    res.status(400).json({ error: 'Inga foton att ladda upp' });
+    return;
+  }
+
+  const driverId = String(res.locals.mobileResourceId);
+  const access = await verifyOrderAccess(orderId, driverId, req);
+  if (access === 'unknown') {
+    res.status(503).json({ error: 'Kunde inte verifiera åtkomst just nu, försök igen' });
+    return;
+  }
+  if (!access) {
+    res.status(403).json({ error: 'Åtkomst nekad till denna order' });
+    return;
+  }
+
+  // Column width guards — must match order_photos varchar limits exactly so a
+  // value can never pass validation here yet overflow the column on INSERT.
+  const MAX_CLIENT_ID_LENGTH = 100;
+  const MAX_TASK_REF_LENGTH = 255;
+  const MAX_CONTEXT_LABEL_LENGTH = 255;
+  const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+  try {
+    const results: { clientId: string; id: number | null; status: 'uploaded' | 'duplicate' }[] = [];
+    const errors: { clientId: string; error: string }[] = [];
+
+    for (const photo of photos) {
+      const { clientId, base64Data, tag, taskRef, contextLabel } = photo || {};
+      if (typeof clientId !== 'string' || !clientId || typeof base64Data !== 'string' || !base64Data) {
+        errors.push({ clientId: typeof clientId === 'string' ? clientId : 'okänd', error: 'Saknar obligatoriska fält' });
+        continue;
+      }
+      if (clientId.length > MAX_CLIENT_ID_LENGTH) {
+        errors.push({ clientId: clientId.slice(0, MAX_CLIENT_ID_LENGTH), error: 'Ogiltigt klient-id' });
+        continue;
+      }
+      if (taskRef != null && (typeof taskRef !== 'string' || taskRef.length > MAX_TASK_REF_LENGTH)) {
+        errors.push({ clientId, error: 'Ogiltig uppgiftsreferens' });
+        continue;
+      }
+      if (contextLabel != null && (typeof contextLabel !== 'string' || contextLabel.length > MAX_CONTEXT_LABEL_LENGTH)) {
+        errors.push({ clientId, error: 'Ogiltig kontextetikett' });
+        continue;
+      }
+
+      const dataSize = Buffer.byteLength(base64Data, 'utf8');
+      if (dataSize > MAX_ORDER_PHOTO_SIZE) {
+        errors.push({ clientId, error: `Bilden är för stor (${(dataSize / 1024 / 1024).toFixed(1)} MB, max 5 MB)` });
+        continue;
+      }
+      if (!BASE64_RE.test(base64Data)) {
+        errors.push({ clientId, error: 'Ogiltig bilddata' });
+        continue;
+      }
+
+      const safeTag = ALLOWED_PHOTO_TAGS.includes(tag) ? tag : null;
+
+      const result = await pool.query(
+        `INSERT INTO order_photos (order_id, driver_id, task_ref, context_label, tag, client_id, base64_data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (client_id) DO NOTHING
+         RETURNING id`,
+        [orderId, driverId, taskRef || null, contextLabel || null, safeTag, clientId, base64Data]
+      );
+
+      const inserted = result.rows.length > 0;
+      results.push({ clientId, id: inserted ? result.rows[0].id : null, status: inserted ? 'uploaded' : 'duplicate' });
+    }
+
+    if (errors.length > 0 && results.length === 0) {
+      res.status(400).json({ success: false, errors });
+      return;
+    }
+
+    res.json({ success: true, uploaded: results, errors });
+  } catch (err: any) {
+    console.error('Order photo upload error:', err.message);
+    res.status(500).json({ error: 'Kunde inte spara foton' });
+  }
+});
+
+router.get('/orders/:id/photos', async (req, res) => {
+  const orderId = req.params.id;
+  const driverId = String(res.locals.mobileResourceId);
+
+  const access = await verifyOrderAccess(orderId, driverId, req);
+  if (access === 'unknown') {
+    res.status(503).json({ error: 'Kunde inte verifiera åtkomst just nu, försök igen' });
+    return;
+  }
+  if (!access) {
+    res.status(403).json({ error: 'Åtkomst nekad till denna order' });
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT id, task_ref, context_label, tag, client_id, base64_data, created_at
+       FROM order_photos WHERE order_id = $1 AND driver_id = $2 ORDER BY created_at`,
+      [orderId, driverId]
+    );
+    res.json({
+      success: true,
+      photos: result.rows.map(r => ({
+        id: r.id,
+        taskRef: r.task_ref,
+        contextLabel: r.context_label,
+        tag: r.tag,
+        clientId: r.client_id,
+        base64Data: r.base64_data,
+        createdAt: r.created_at,
+      })),
+    });
+  } catch (err: any) {
+    console.error('Fetch order photos error:', err.message);
+    res.status(500).json({ error: 'Kunde inte hämta foton' });
+  }
 });
 
 router.post('/orders/:id/customer-signoff', async (req, res) => {

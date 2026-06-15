@@ -132,10 +132,12 @@ const SubStepsList = React.memo(function SubStepsList({
   subSteps,
   completedSteps,
   onToggle,
+  onPhoto,
 }: {
   subSteps: SubStep[];
   completedSteps: number;
   onToggle: (stepId: number, completed: boolean) => void;
+  onPhoto: (step: SubStep) => void;
 }) {
   const styles = useThemedStyles(createOrderDetailStyles);
   if (subSteps.length === 0) return null;
@@ -158,29 +160,38 @@ const SubStepsList = React.memo(function SubStepsList({
         </View>
       </View>
       {subSteps.sort((a, b) => a.sortOrder - b.sortOrder).map(step => (
-        <Pressable
-          key={step.id}
-          style={styles.subStepRow}
-          onPress={() => onToggle(Number(step.id), !step.completed)}
-          testID={`button-substep-${step.id}`}
-        >
-          <View style={[styles.checkBox, step.completed ? styles.checkBoxChecked : null]}>
-            {step.completed ? (
-              <Feather name="check" size={14} color={Colors.textInverse} />
-            ) : null}
-          </View>
-          <View style={styles.subStepInfo}>
-            <ThemedText
-              variant="body"
-              style={step.completed ? styles.completedText : undefined}
-            >
-              {step.name}
-            </ThemedText>
-            <ThemedText variant="caption" color={Colors.textMuted}>
-              {step.articleName}
-            </ThemedText>
-          </View>
-        </Pressable>
+        <View key={step.id} style={styles.subStepRow}>
+          <Pressable
+            style={styles.subStepToggle}
+            onPress={() => onToggle(Number(step.id), !step.completed)}
+            testID={`button-substep-${step.id}`}
+          >
+            <View style={[styles.checkBox, step.completed ? styles.checkBoxChecked : null]}>
+              {step.completed ? (
+                <Feather name="check" size={14} color={Colors.textInverse} />
+              ) : null}
+            </View>
+            <View style={styles.subStepInfo}>
+              <ThemedText
+                variant="body"
+                style={step.completed ? styles.completedText : undefined}
+              >
+                {step.name}
+              </ThemedText>
+              <ThemedText variant="caption" color={Colors.textMuted}>
+                {step.articleName}
+              </ThemedText>
+            </View>
+          </Pressable>
+          <Pressable
+            style={styles.subStepPhotoButton}
+            onPress={() => onPhoto(step)}
+            hitSlop={8}
+            testID={`button-substep-photo-${step.id}`}
+          >
+            <Feather name="camera" size={18} color={Colors.secondary} />
+          </Pressable>
+        </View>
       ))}
     </Card>
   );
@@ -867,6 +878,15 @@ export function OrderDetailScreen({ route, navigation }: any) {
     navigation.navigate('CameraCapture', { orderId });
   }, [navigation, orderId]);
 
+  const handleSubStepPhoto = useCallback((step: SubStep) => {
+    navigation.navigate('CameraCapture', {
+      orderId,
+      taskRef: step.id,
+      contextLabel: step.name,
+      contextType: 'documentation',
+    });
+  }, [navigation, orderId]);
+
   const handleNavigateSignature = useCallback(() => {
     navigation.navigate('Signature', { orderId });
   }, [navigation, orderId]);
@@ -1432,6 +1452,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
           subSteps={subSteps}
           completedSteps={completedSteps}
           onToggle={handleToggleSubStep}
+          onPhoto={handleSubStepPhoto}
         />
 
         {subSteps.length > 0 ? (
@@ -2253,6 +2274,20 @@ const createOrderDetailStyles = () => StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.divider,
+  },
+  subStepToggle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  subStepPhotoButton: {
+    width: 38,
+    height: 38,
+    borderRadius: BorderRadius.sm,
+    backgroundColor: Colors.secondaryLight + '22',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   batchCompleteBtn: {
     flexDirection: 'row',

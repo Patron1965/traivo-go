@@ -65,6 +65,22 @@ export const driverLocationHistoryTable = pgTable(
   ],
 );
 
+export const orderPhotosTable = pgTable(
+  "order_photos",
+  {
+    id: serial("id").primaryKey(),
+    orderId: varchar("order_id", { length: 255 }).notNull(),
+    driverId: varchar("driver_id", { length: 255 }).notNull(),
+    taskRef: varchar("task_ref", { length: 255 }),
+    contextLabel: varchar("context_label", { length: 255 }),
+    tag: varchar("tag", { length: 50 }),
+    clientId: varchar("client_id", { length: 100 }).notNull().unique(),
+    base64Data: text("base64_data").notNull(),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (t) => [index("idx_order_photos_order").on(t.orderId)],
+);
+
 export const driverLocationsTable = pgTable("driver_locations", {
   id: serial("id").primaryKey(),
   driverId: varchar("driver_id", { length: 255 }).notNull(),

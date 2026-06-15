@@ -47,6 +47,23 @@ async function ensureTables() {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS order_photos (
+        id SERIAL PRIMARY KEY,
+        order_id VARCHAR(255) NOT NULL,
+        driver_id VARCHAR(255) NOT NULL,
+        task_ref VARCHAR(255),
+        context_label VARCHAR(255),
+        tag VARCHAR(50),
+        client_id VARCHAR(100) NOT NULL UNIQUE,
+        base64_data TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_order_photos_order ON order_photos(order_id)
+    `);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS route_feedback (
         id SERIAL PRIMARY KEY,
         driver_id VARCHAR(255) NOT NULL,
