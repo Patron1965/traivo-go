@@ -1447,6 +1447,17 @@ export function OrderDetailScreen({ route, navigation }: any) {
           </Pressable>
         ) : null}
 
+        <Pressable
+          style={styles.batchCompleteBtn}
+          onPress={() => navigation.navigate('OrderSummary', { orderId })}
+          testID="button-open-order-summary"
+        >
+          <Feather name="clipboard" size={18} color={Colors.primary} />
+          <ThemedText variant="body" color={Colors.primary} style={styles.batchCompleteBtnText}>
+            Sammanfattning & klarmarkera
+          </ThemedText>
+        </Pressable>
+
         {bomChecklist && bomChecklist.length > 0 ? (
           <Card>
             <ThemedText variant="label" style={styles.sectionLabel}>Komponentlista</ThemedText>
