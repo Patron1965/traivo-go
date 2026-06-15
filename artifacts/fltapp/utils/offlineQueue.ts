@@ -55,24 +55,32 @@ class OfflineQueue {
       return;
     }
 
+    // Snapshot the in-flight batch. `toProcess` holds the same object refs as
+    // `this.queue`, so incrementing `retries` below mutates them in place.
     const toProcess = [...this.queue];
-    const failed: QueuedAction[] = [];
+    // Track only the items to REMOVE (succeeded or retry-exhausted). We must not
+    // rebuild the queue from a stale snapshot: actions appended during the await
+    // loop (e.g. an "Ångra"/undo PATCH enqueued mid-flight) live only in the
+    // live `this.queue` and would be lost if we did `this.queue = failed`.
+    const removeIds = new Set<string>();
 
     for (const action of toProcess) {
       try {
         await apiRequest(action.method, action.url, action.body, authToken);
+        removeIds.add(action.id);
         console.log(`[OfflineQueue] Processed: ${action.method} ${action.url}`);
       } catch (e) {
         action.retries += 1;
-        if (action.retries < 5) {
-          failed.push(action);
-        } else {
+        if (action.retries >= 5) {
+          removeIds.add(action.id);
           console.warn(`[OfflineQueue] Dropped after 5 retries: ${action.url}`);
         }
       }
     }
 
-    this.queue = failed;
+    // Drop processed/exhausted items by id while preserving FIFO order and any
+    // actions enqueued during processing.
+    this.queue = this.queue.filter(item => !removeIds.has(item.id));
     await this.save();
     this.processing = false;
   }

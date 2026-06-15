@@ -9,3 +9,4 @@
 - [Socket.IO "Invalid namespace"](socketio-namespace-base-path.md) — io() uses the URL pathname as the namespace; a base-path-suffixed origin breaks WS while HTTP still works. Hand io() a bare origin.
 - [Order status flows (lib vs OrderDetail)](order-status-flows.md) — two intentional next-status engines; don't "unify" OrderDetail into lib, and keep terminal-status lists (impossible/failed) in sync across both.
 - [Expo Go native version match](expo-go-native-module-version-match.md) — a JS dep a major behind the SDK's bundled native (e.g. flash-list v1 vs v2) crashes "View config not found" in Expo Go though dev passes; align to bundledNativeModules.json.
+- [offlineQueue mid-flight adds](offline-queue-inflight-adds.md) — processQueue must filter the live queue by processed ids, not rebuild from a pre-await snapshot, or actions enqueued mid-flight (e.g. an undo) are dropped and FIFO breaks.

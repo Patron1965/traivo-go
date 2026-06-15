@@ -10,6 +10,7 @@ import { OrderDetailScreen } from '../screens/OrderDetailScreen';
 import { TodoScreen } from '../screens/TodoScreen';
 import { DayReportScreen } from '../screens/DayReportScreen';
 import { ReportDeviationScreen } from '../screens/ReportDeviationScreen';
+import { BatchCompleteScreen } from '../screens/BatchCompleteScreen';
 import { MaterialLogScreen } from '../screens/MaterialLogScreen';
 import { CameraCaptureScreen } from '../screens/CameraCaptureScreen';
 import { SignatureScreen } from '../screens/SignatureScreen';
@@ -129,6 +130,11 @@ export function RootNavigator() {
               name="ReportDeviation"
               component={ReportDeviationScreen}
               options={{ headerTitle: 'Avvikelse' }}
+            />
+            <Stack.Screen
+              name="BatchComplete"
+              component={BatchCompleteScreen}
+              options={{ headerTitle: 'Masskvittering' }}
             />
             <Stack.Screen
               name="MaterialLog"

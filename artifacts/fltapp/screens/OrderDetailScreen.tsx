@@ -1434,6 +1434,19 @@ export function OrderDetailScreen({ route, navigation }: any) {
           onToggle={handleToggleSubStep}
         />
 
+        {subSteps.length > 0 ? (
+          <Pressable
+            style={styles.batchCompleteBtn}
+            onPress={() => navigation.navigate('BatchComplete', { orderId })}
+            testID="button-open-batch-complete"
+          >
+            <Feather name="check-square" size={18} color={Colors.primary} />
+            <ThemedText variant="body" color={Colors.primary} style={styles.batchCompleteBtnText}>
+              Masskvittering
+            </ThemedText>
+          </Pressable>
+        ) : null}
+
         {bomChecklist && bomChecklist.length > 0 ? (
           <Card>
             <ThemedText variant="label" style={styles.sectionLabel}>Komponentlista</ThemedText>
@@ -2229,6 +2242,21 @@ const createOrderDetailStyles = () => StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: Colors.divider,
+  },
+  batchCompleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    marginBottom: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    backgroundColor: Colors.card,
+  },
+  batchCompleteBtnText: {
+    fontWeight: '600',
   },
   checkBox: {
     width: 24,
