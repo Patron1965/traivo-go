@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated, Text, Modal } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, ActivityIndicator, Animated as RNAnimated, Text, Modal, TextInput } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { FlashList } from '@shopify/flash-list';
@@ -28,6 +28,9 @@ import { apiRequest } from '../lib/query-client';
 import { estimateTravelMinutes, formatTravelTime } from '../lib/travel-time';
 import { formatDuration } from '../lib/format';
 import { useGpsTracking } from '../hooks/useGpsTracking';
+import { useDeviceType } from '../hooks/useDeviceType';
+import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
+import { OrderDetailScreen } from './OrderDetailScreen';
 import { useAuth } from '../context/AuthContext';
 import { useUrgentJob } from '../context/UrgentJobContext';
 import type { Order, OrderStatus } from '../types';
@@ -156,6 +159,30 @@ interface ConflictInfo {
   severity: 'warning' | 'danger';
 }
 
+/**
+ * Pressable with a pointer-hover affordance. onHoverIn/onHoverOut only fire for a
+ * real pointer (web/trackpad), so on touch devices `hoverStyle` is never applied
+ * and behaviour is identical to a plain Pressable. Tablet-toolbar use only.
+ */
+function HoverPressable({
+  hoverStyle,
+  style,
+  children,
+  ...rest
+}: React.ComponentProps<typeof Pressable> & { hoverStyle?: any }) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Pressable
+      {...rest}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={[style as any, hovered ? hoverStyle : null]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 function SwipeableOrderCard({
   order,
   onPress,
@@ -167,6 +194,9 @@ function SwipeableOrderCard({
   conflictInfo,
   seq,
   isCurrent,
+  isSelected,
+  selectMode,
+  isChecked,
   navigation,
 }: {
   order: Order;
@@ -179,11 +209,15 @@ function SwipeableOrderCard({
   conflictInfo?: ConflictInfo;
   seq?: number;
   isCurrent?: boolean;
+  isSelected?: boolean;
+  selectMode?: boolean;
+  isChecked?: boolean;
   navigation: { navigate: (screen: string, params?: Record<string, unknown>) => void };
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const translateX = useSharedValue(0);
-  const swipeable = canSwipe(order);
+  const [hovered, setHovered] = useState(false);
+  const swipeable = canSwipe(order) && !selectMode;
   const nextStatus = getNextStatus(order.status);
 
   const completedSteps = order.subSteps ? order.subSteps.filter(s => s.completed).length : 0;
@@ -276,6 +310,15 @@ function SwipeableOrderCard({
 
   return (
     <View style={styles.orderPressable} testID={`card-order-${order.id}`}>
+      {selectMode ? (
+        <View style={styles.selectCheckbox} pointerEvents="none">
+          <Feather
+            name={isChecked ? 'check-circle' : 'circle'}
+            size={24}
+            color={isChecked ? Colors.primary : Colors.textMuted}
+          />
+        </View>
+      ) : null}
       {swipeable ? (
         <>
           <View style={styles.swipeActionsContainer}>
@@ -297,7 +340,13 @@ function SwipeableOrderCard({
 
           <GestureDetector gesture={pan}>
             <Animated.View style={cardAnimatedStyle}>
-              <Pressable onPress={onPress} onLongPress={handleLongPress} delayLongPress={400}>
+              <Pressable
+                onPress={onPress}
+                onLongPress={handleLongPress}
+                delayLongPress={400}
+                onHoverIn={() => setHovered(true)}
+                onHoverOut={() => setHovered(false)}
+              >
                 <OrderCardContent
                   order={order}
                   completedSteps={completedSteps}
@@ -309,13 +358,21 @@ function SwipeableOrderCard({
                   conflictInfo={conflictInfo}
                   seq={seq}
                   isCurrent={isCurrent}
+                  isSelected={isSelected}
+                  isHovered={hovered}
                 />
               </Pressable>
             </Animated.View>
           </GestureDetector>
         </>
       ) : (
-        <Pressable onPress={onPress} onLongPress={handleLongPress} delayLongPress={400}>
+        <Pressable
+          onPress={onPress}
+          onLongPress={handleLongPress}
+          delayLongPress={400}
+          onHoverIn={() => setHovered(true)}
+          onHoverOut={() => setHovered(false)}
+        >
           <OrderCardContent
             order={order}
             completedSteps={completedSteps}
@@ -327,6 +384,8 @@ function SwipeableOrderCard({
             conflictInfo={conflictInfo}
             seq={seq}
             isCurrent={isCurrent}
+            isSelected={isSelected}
+            isHovered={hovered}
           />
         </Pressable>
       )}
@@ -416,6 +475,8 @@ function OrderCardContent({
   conflictInfo,
   seq,
   isCurrent,
+  isSelected,
+  isHovered,
 }: {
   order: Order;
   completedSteps: number;
@@ -427,6 +488,8 @@ function OrderCardContent({
   conflictInfo?: ConflictInfo;
   seq?: number;
   isCurrent?: boolean;
+  isSelected?: boolean;
+  isHovered?: boolean;
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const finished = isFinishedOrder(order.status);
@@ -457,7 +520,7 @@ function OrderCardContent({
   })();
 
   return (
-    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, isCurrent && !finished ? styles.currentCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null]}>
+    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, isCurrent && !finished ? styles.currentCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null, isSelected ? styles.selectedCard : null, isHovered ? styles.cardHover : null]}>
       <View style={[styles.statusStripe, { backgroundColor: order.isOfflineOnly ? Colors.warning : getStatusBorderColor(order.status) }]} />
       {finished ? (
         <View style={styles.finishedCheckOverlay}>
@@ -651,8 +714,20 @@ export function OrdersScreen({ navigation }: any) {
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const queryClient = useQueryClient();
+  const { isTabletLandscape } = useDeviceType();
   const [refreshing, setRefreshing] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  // Master-detail selection — only used in tablet landscape; on phone the card
+  // press navigates to the OrderDetail stack screen instead (see handleOpenOrder).
+  const [selectedOrderId, setSelectedOrderId] = useState<number | string | null>(null);
+  // Tablet-only toolbar state (search/filter/sort + multi-select). The phone
+  // path never reads these, so the phone list stays byte-identical.
+  const [searchText, setSearchText] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'alla' | 'aktiva' | 'klara'>('alla');
+  const [sortBy, setSortBy] = useState<'tid' | 'avstand' | 'prioritet'>('tid');
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const searchInputRef = useRef<TextInput>(null);
   const { currentPosition } = useGpsTracking();
   const { startPosition } = useAuth();
   const { activeJob, incomingJob } = useUrgentJob();
@@ -794,6 +869,46 @@ export function OrdersScreen({ navigation }: any) {
     return sorted;
   }, [orders, escalatedOrderId]);
 
+  // Tablet-only list: apply the toolbar's search/status-filter/sort on top of the
+  // base filtered list. Phone keeps `filteredOrders` untouched.
+  const tabletOrders = useMemo(() => {
+    let list = [...filteredOrders];
+    const q = searchText.trim().toLowerCase();
+    if (q) {
+      list = list.filter(o =>
+        (o.orderNumber || '').toLowerCase().includes(q) ||
+        (o.customerName || '').toLowerCase().includes(q) ||
+        (o.address || '').toLowerCase().includes(q) ||
+        (o.city || '').toLowerCase().includes(q)
+      );
+    }
+    if (statusFilter === 'aktiva') {
+      list = list.filter(o => !FINISHED_STATUSES.includes(o.status));
+    } else if (statusFilter === 'klara') {
+      list = list.filter(o => FINISHED_STATUSES.includes(o.status));
+    }
+    if (sortBy === 'tid') {
+      list.sort((a, b) =>
+        (a.scheduledTimeStart || a.scheduledStartTime || '~').localeCompare(
+          b.scheduledTimeStart || b.scheduledStartTime || '~',
+        ),
+      );
+    } else if (sortBy === 'avstand') {
+      const dist = (o: Order) =>
+        estimateTravelMinutes(
+          currentPosition?.latitude, currentPosition?.longitude,
+          o.latitude, o.longitude,
+        ) ?? Number.POSITIVE_INFINITY;
+      list.sort((a, b) => dist(a) - dist(b));
+    } else if (sortBy === 'prioritet') {
+      const rank = (o: Order) => (o.priority === 'urgent' ? 0 : 1);
+      list.sort((a, b) => rank(a) - rank(b));
+    }
+    return list;
+  }, [filteredOrders, searchText, statusFilter, sortBy, currentPosition]);
+
+  const displayOrders = isTabletLandscape ? tabletOrders : filteredOrders;
+
   const handleAdvance = useCallback((orderId: number | string, nextStatus: OrderStatus) => {
     statusMutation.mutate({ orderId, status: nextStatus });
   }, [statusMutation]);
@@ -802,11 +917,114 @@ export function OrdersScreen({ navigation }: any) {
     navigation.navigate('ReportDeviation', { orderId });
   }, [navigation]);
 
-  const firstSwipeableId = filteredOrders.find(o => canSwipe(o))?.id;
+  const firstSwipeableId = displayOrders.find(o => canSwipe(o))?.id;
   // Derive "current" from the raw day dataset (not the display-sorted/escalated
   // list) so Home and Orders always agree on which job is "på tur".
   const currentOrderId = getCurrentOrderId(orders || []);
   const dayProgress = getDayProgress(orders);
+
+  const toggleSelect = useCallback((orderId: number | string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      const key = String(orderId);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectMode = useCallback(() => {
+    setSelectMode(prev => {
+      if (prev) setSelectedIds(new Set());
+      return !prev;
+    });
+  }, []);
+
+  // Bulk advance: step each selected order to its next status sequentially. Each
+  // mutation invalidates the order queries on success (see statusMutation).
+  const handleBulkAdvance = useCallback(async () => {
+    const keys = Array.from(selectedIds);
+    for (const key of keys) {
+      const order = (orders || []).find(o => String(o.id) === key);
+      if (!order) continue;
+      const next = getNextStatus(order.status);
+      if (!next) continue;
+      try {
+        await statusMutation.mutateAsync({ orderId: order.id, status: next });
+      } catch {
+        // Per-order failure already surfaced via the mutation's onError; keep going.
+      }
+    }
+    setSelectedIds(new Set());
+    setSelectMode(false);
+  }, [selectedIds, orders, statusMutation]);
+
+  // Tablet master-detail: in select mode a tap toggles selection; otherwise it
+  // updates the right pane. Phone keeps navigating to the OrderDetail screen.
+  const handleOpenOrder = useCallback((orderId: number | string) => {
+    if (isTabletLandscape && selectMode) {
+      toggleSelect(orderId);
+      return;
+    }
+    if (isTabletLandscape) {
+      setSelectedOrderId(orderId);
+    } else {
+      navigation.navigate('OrderDetail', { orderId });
+    }
+  }, [isTabletLandscape, selectMode, toggleSelect, navigation]);
+
+  // Keep a valid selection in the detail pane: when the selection is missing or
+  // no longer in the visible list, fall back to the current job, else the first.
+  useEffect(() => {
+    if (!isTabletLandscape || displayOrders.length === 0) return;
+    const stillVisible = selectedOrderId != null
+      && displayOrders.some(o => String(o.id) === String(selectedOrderId));
+    if (stillVisible) return;
+    const fallback = currentOrderId != null
+      && displayOrders.some(o => String(o.id) === String(currentOrderId))
+      ? currentOrderId
+      : displayOrders[0].id;
+    setSelectedOrderId(fallback);
+  }, [isTabletLandscape, displayOrders, selectedOrderId, currentOrderId]);
+
+  // Tablet keyboard navigation (web/hardware-keyboard best-effort; native no-op).
+  // Arrows / j-k step the detail-pane selection through the visible list.
+  const moveSelection = useCallback((delta: number) => {
+    if (displayOrders.length === 0) return;
+    const idx = displayOrders.findIndex(o => String(o.id) === String(selectedOrderId));
+    const nextIdx = idx < 0
+      ? 0
+      : Math.min(displayOrders.length - 1, Math.max(0, idx + delta));
+    setSelectedOrderId(displayOrders[nextIdx].id);
+  }, [displayOrders, selectedOrderId]);
+
+  const keyboardHandlers = useMemo(() => ({
+    onMoveUp: () => moveSelection(-1),
+    onMoveDown: () => moveSelection(1),
+    onOpen: () => {
+      if (selectedOrderId != null) handleOpenOrder(selectedOrderId);
+    },
+    onClear: () => {
+      if (selectMode) {
+        setSelectMode(false);
+        setSelectedIds(new Set());
+      } else if (searchText.length > 0) {
+        setSearchText('');
+      }
+    },
+    onFocusSearch: () => searchInputRef.current?.focus(),
+  }), [moveSelection, selectMode, searchText, selectedOrderId, handleOpenOrder]);
+
+  useKeyboardShortcuts(keyboardHandlers, isTabletLandscape);
+
+  // Leaving tablet landscape (rotate to portrait / phone) clears any tablet-only
+  // selection so stale highlights/select-mode never surface on the phone path.
+  useEffect(() => {
+    if (!isTabletLandscape) {
+      setSelectMode(false);
+      setSelectedIds(new Set());
+    }
+  }, [isTabletLandscape]);
 
   const renderOrder = useCallback(({ item: order, index }: { item: Order; index: number }) => {
     const trafficLeg = trafficLegMap.get(order.id);
@@ -822,10 +1040,13 @@ export function OrdersScreen({ navigation }: any) {
       travelTime = formatTravelTime(travelMin);
     }
     const isEscalated = escalatedOrderId != null && String(order.id) === String(escalatedOrderId);
+    const checked = selectMode && selectedIds.has(String(order.id));
+    const detailSelected = !selectMode && isTabletLandscape
+      && selectedOrderId != null && String(order.id) === String(selectedOrderId);
     return (
       <SwipeableOrderCard
         order={order}
-        onPress={() => navigation.navigate('OrderDetail', { orderId: order.id })}
+        onPress={() => handleOpenOrder(order.id)}
         onAdvance={handleAdvance}
         onDeviation={handleDeviation}
         travelTime={travelTime}
@@ -834,13 +1055,16 @@ export function OrdersScreen({ navigation }: any) {
         conflictInfo={conflictMap.get(order.id)}
         seq={index + 1}
         isCurrent={currentOrderId != null && order.id === currentOrderId}
+        isSelected={checked || detailSelected}
+        selectMode={isTabletLandscape && selectMode}
+        isChecked={checked}
         navigation={navigation}
       />
     );
-  }, [currentPosition, navigation, handleAdvance, handleDeviation, firstSwipeableId, trafficLegMap, escalatedOrderId, conflictMap, currentOrderId]);
+  }, [currentPosition, navigation, handleAdvance, handleDeviation, handleOpenOrder, firstSwipeableId, trafficLegMap, escalatedOrderId, conflictMap, currentOrderId, isTabletLandscape, selectedOrderId, selectMode, selectedIds]);
 
-  return (
-    <View style={styles.container}>
+  const listColumn = (
+    <>
       <View style={[styles.dateNav, { marginTop: headerHeight + Spacing.sm }]}>
         <Pressable
           style={({ pressed }) => [styles.dateNavBtn, pressed ? { opacity: 0.5 } : null]}
@@ -880,11 +1104,107 @@ export function OrdersScreen({ navigation }: any) {
         </Pressable>
       </View>
 
+      {isTabletLandscape ? (
+        <View style={styles.toolbar}>
+          <View style={styles.searchBox}>
+            <Feather name="search" size={16} color={Colors.textMuted} />
+            <TextInput
+              ref={searchInputRef}
+              value={searchText}
+              onChangeText={setSearchText}
+              placeholder="Sök uppdrag, kund, adress..."
+              placeholderTextColor={Colors.textMuted}
+              style={styles.searchInput}
+              testID="input-orders-search"
+              returnKeyType="search"
+            />
+            {searchText.length > 0 ? (
+              <Pressable onPress={() => setSearchText('')} hitSlop={8} testID="button-search-clear">
+                <Feather name="x" size={16} color={Colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.chipGroupRow}>
+            <View style={styles.chipGroup}>
+              {([['alla', 'Alla'], ['aktiva', 'Aktiva'], ['klara', 'Klara']] as const).map(([key, label]) => (
+                <HoverPressable
+                  key={key}
+                  onPress={() => setStatusFilter(key)}
+                  style={[styles.chip, statusFilter === key ? styles.chipActive : null]}
+                  hoverStyle={statusFilter === key ? null : styles.chipHover}
+                  testID={`chip-status-${key}`}
+                >
+                  <ThemedText variant="caption" color={statusFilter === key ? Colors.textInverse : Colors.textSecondary} style={styles.chipText}>
+                    {label}
+                  </ThemedText>
+                </HoverPressable>
+              ))}
+            </View>
+            <View style={styles.chipGroup}>
+              {([['tid', 'Tid'], ['avstand', 'Avstånd'], ['prioritet', 'Prioritet']] as const).map(([key, label]) => (
+                <HoverPressable
+                  key={key}
+                  onPress={() => setSortBy(key)}
+                  style={[styles.chip, sortBy === key ? styles.chipActive : null]}
+                  hoverStyle={sortBy === key ? null : styles.chipHover}
+                  testID={`chip-sort-${key}`}
+                >
+                  <ThemedText variant="caption" color={sortBy === key ? Colors.textInverse : Colors.textSecondary} style={styles.chipText}>
+                    {label}
+                  </ThemedText>
+                </HoverPressable>
+              ))}
+            </View>
+            <HoverPressable
+              onPress={toggleSelectMode}
+              style={[styles.chip, styles.chipStandalone, selectMode ? styles.chipActive : null]}
+              hoverStyle={selectMode ? null : styles.chipHover}
+              testID="button-select-mode"
+            >
+              <Feather name={selectMode ? 'x' : 'check-square'} size={14} color={selectMode ? Colors.textInverse : Colors.textSecondary} />
+              <ThemedText variant="caption" color={selectMode ? Colors.textInverse : Colors.textSecondary} style={styles.chipText}>
+                {selectMode ? 'Avbryt' : 'Välj'}
+              </ThemedText>
+            </HoverPressable>
+          </View>
+
+          {selectMode ? (
+            <View style={styles.bulkBar}>
+              <ThemedText variant="label" color={Colors.text}>
+                {selectedIds.size} valda
+              </ThemedText>
+              <View style={styles.bulkActions}>
+                <HoverPressable
+                  onPress={() => setSelectedIds(new Set())}
+                  style={[styles.bulkBtn, styles.bulkBtnGhost]}
+                  hoverStyle={styles.chipHover}
+                  disabled={selectedIds.size === 0}
+                  testID="button-bulk-clear"
+                >
+                  <ThemedText variant="caption" color={Colors.textSecondary} style={styles.chipText}>Rensa</ThemedText>
+                </HoverPressable>
+                <HoverPressable
+                  onPress={handleBulkAdvance}
+                  style={[styles.bulkBtn, styles.bulkBtnPrimary, selectedIds.size === 0 ? styles.bulkBtnDisabled : null]}
+                  hoverStyle={styles.bulkBtnPrimaryHover}
+                  disabled={selectedIds.size === 0 || statusMutation.isPending}
+                  testID="button-bulk-advance"
+                >
+                  <Feather name="play" size={14} color={Colors.textInverse} />
+                  <ThemedText variant="caption" color={Colors.textInverse} style={styles.chipText}>Framsteg</ThemedText>
+                </HoverPressable>
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {isLoading ? (
         <ActivityIndicator color={Colors.primary} style={styles.loader} />
       ) : (
         <FlashList
-          data={filteredOrders}
+          data={displayOrders}
           renderItem={renderOrder}
           ItemSeparatorComponent={TimelineSeparator}
           ListHeaderComponent={
@@ -932,8 +1252,21 @@ export function OrdersScreen({ navigation }: any) {
           }
         />
       )}
-    </View>
+    </>
   );
+
+  if (isTabletLandscape) {
+    return (
+      <View style={[styles.container, styles.splitRow]}>
+        <View style={styles.splitListPane}>{listColumn}</View>
+        <View style={styles.splitDetailPane}>
+          <OrderDetailScreen embedded embeddedOrderId={selectedOrderId} navigation={navigation} />
+        </View>
+      </View>
+    );
+  }
+
+  return <View style={styles.container}>{listColumn}</View>;
 }
 
 // Themed style factory: re-evaluated by useThemedStyles whenever the
@@ -943,6 +1276,135 @@ const createOrdersStyles = () => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  // Tablet landscape master-detail. Phone/portrait paths never reference these.
+  splitRow: {
+    flexDirection: 'row',
+  },
+  splitListPane: {
+    width: '38%',
+    minWidth: 320,
+    maxWidth: 460,
+  },
+  splitDetailPane: {
+    flex: 1,
+    borderLeftWidth: 1,
+    borderLeftColor: Colors.border,
+    backgroundColor: Colors.background,
+  },
+  selectedCard: {
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+  // Pointer hover affordance (web/trackpad only; onHoverIn never fires on touch).
+  cardHover: {
+    borderWidth: 1,
+    borderColor: Colors.primary + '66',
+  },
+  selectCheckbox: {
+    position: 'absolute',
+    top: Spacing.sm,
+    left: Spacing.sm,
+    zIndex: 5,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.round,
+  },
+  // Tablet-only toolbar (search / filter / sort / select). Never rendered on phone.
+  toolbar: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.sm,
+    gap: Spacing.sm,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    height: 42,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: Colors.text,
+    paddingVertical: 0,
+  },
+  chipGroupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  chipGroup: {
+    flexDirection: 'row',
+    gap: 4,
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.md,
+  },
+  chipActive: {
+    backgroundColor: Colors.primary,
+  },
+  chipHover: {
+    backgroundColor: Colors.primary + '14',
+  },
+  chipStandalone: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  chipText: {
+    fontWeight: '600',
+  },
+  bulkBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.primaryLight + '22',
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    borderColor: Colors.primary + '40',
+  },
+  bulkActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  bulkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 8,
+    borderRadius: BorderRadius.md,
+  },
+  bulkBtnGhost: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  bulkBtnPrimary: {
+    backgroundColor: Colors.primary,
+  },
+  bulkBtnPrimaryHover: {
+    opacity: 0.85,
+  },
+  bulkBtnDisabled: {
+    opacity: 0.4,
   },
   dateNav: {
     flexDirection: 'row',

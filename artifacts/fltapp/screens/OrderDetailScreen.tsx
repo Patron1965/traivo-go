@@ -422,11 +422,15 @@ const ActionButtons = React.memo(function ActionButtons({
   );
 });
 
-export function OrderDetailScreen({ route, navigation }: any) {
+export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId }: any) {
   const styles = useThemedStyles(createOrderDetailStyles);
-  const { orderId } = route.params;
+  // Reusable as both a stack screen (route params) and an embedded master-detail
+  // pane (props). In embedded mode there is no native stack header, so header
+  // padding is dropped below.
+  const orderId = embeddedOrderId ?? route?.params?.orderId;
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
+  const topInset = embedded ? Spacing.lg : headerHeight + Spacing.lg;
   const queryClient = useQueryClient();
   const [noteText, setNoteText] = useState('');
   const [aiTip, setAiTip] = useState<string | null>(null);
@@ -461,6 +465,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
         throw e;
       }
     },
+    enabled: orderId != null,
     staleTime: 30000,
   });
 
@@ -507,6 +512,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
 
   const { data: timeEntries } = useQuery<TimeEntry[]>({
     queryKey: [`/api/mobile/orders/${orderId}/time-entries`],
+    enabled: orderId != null,
     refetchInterval: 30000,
   });
 
@@ -921,9 +927,20 @@ export function OrderDetailScreen({ route, navigation }: any) {
     return d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
+  if (embedded && orderId == null) {
+    return (
+      <View style={[styles.container, styles.embeddedEmpty]}>
+        <Feather name="inbox" size={48} color={Colors.textMuted} />
+        <ThemedText variant="body" color={Colors.textMuted} style={styles.loading}>
+          Välj ett uppdrag
+        </ThemedText>
+      </View>
+    );
+  }
+
   if (isLoading || !order) {
     return (
-      <View style={[styles.container, { paddingTop: headerHeight }]}>
+      <View style={[styles.container, { paddingTop: embedded ? Spacing.xl : headerHeight }]}>
         <ThemedText variant="body" color={Colors.textMuted} style={styles.loading}>
           Laddar...
         </ThemedText>
@@ -1068,7 +1085,7 @@ export function OrderDetailScreen({ route, navigation }: any) {
         style={{ flex: 1 }}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: headerHeight + Spacing.lg, paddingBottom: insets.bottom + Spacing.xl },
+          { paddingTop: topInset, paddingBottom: insets.bottom + Spacing.xl },
         ]}
       >
         <View style={styles.headerSection}>
@@ -2084,6 +2101,12 @@ const createOrderDetailStyles = () => StyleSheet.create({
   loading: {
     textAlign: 'center',
     paddingTop: Spacing.xxxl,
+  },
+  embeddedEmpty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
   },
   headerSection: {
     gap: Spacing.xs,

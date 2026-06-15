@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
-import { View, StyleSheet, Pressable, Platform, Text, ActivityIndicator } from 'react-native';
+import { View, StyleSheet, Pressable, Platform, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { cacheRouteData, getCachedRouteData, cacheOrderData, getCachedOrderData } from '../utils/offlineCache';
 import { useRouteOptimization } from '../hooks/useRouteOptimization';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useDeviceType } from '../hooks/useDeviceType';
 import type { Order } from '../types';
 
 let MapView: any = null;
@@ -147,6 +148,7 @@ function CustomMarker({ order, index, onDetailPress }: { order: Order; index: nu
 
 export function MapScreen({ navigation }: any) {
   const styles = useThemedStyles(createMapStyles);
+  const { isTabletLandscape } = useDeviceType();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const mapRef = useRef<any>(null);
@@ -442,7 +444,7 @@ export function MapScreen({ navigation }: any) {
   const displayOrders = effectiveRouteData ? optimizedOrders : activeOrders;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isTabletLandscape ? styles.containerRow : null]}>
       <View style={styles.mapWrapper}>
       <MapView
         ref={mapRef}
@@ -670,6 +672,85 @@ export function MapScreen({ navigation }: any) {
         )}
       </View>
       </View>
+      {isTabletLandscape ? (
+        <View style={[styles.routePanel, { paddingTop: headerHeight + Spacing.md }]} testID="map-route-panel">
+          <View style={styles.routePanelHeader}>
+            <Feather name="navigation" size={18} color={Colors.secondary} />
+            <ThemedText variant="subheading" style={styles.routePanelTitle}>Ruttplan</ThemedText>
+          </View>
+          {totalDistance != null && totalDuration != null ? (
+            <View style={styles.routePanelSummary}>
+              <View style={styles.routePanelSummaryItem}>
+                <Feather name="map-pin" size={14} color={Colors.secondary} />
+                <ThemedText variant="body" style={styles.routePanelSummaryText}>
+                  {formatRouteDistance(totalDistance)}
+                </ThemedText>
+              </View>
+              <View style={styles.routePanelSummaryItem}>
+                <Feather name="clock" size={14} color={Colors.secondary} />
+                <ThemedText variant="body" style={styles.routePanelSummaryText}>
+                  {formatRouteDuration(totalDuration)}
+                </ThemedText>
+              </View>
+              <View style={styles.routePanelSummaryItem}>
+                <Feather name="list" size={14} color={Colors.secondary} />
+                <ThemedText variant="body" style={styles.routePanelSummaryText}>
+                  {displayOrders.length} stopp
+                </ThemedText>
+              </View>
+            </View>
+          ) : (
+            <ThemedText variant="caption" color={Colors.textSecondary} style={styles.routePanelHint}>
+              {activeOrders.length} stopp på rutten
+            </ThemedText>
+          )}
+          {hasSignificantTraffic ? (
+            <View style={styles.routePanelTraffic}>
+              <Feather name="alert-triangle" size={13} color="#92400E" />
+              <ThemedText variant="caption" color="#92400E">
+                Trafikstörningar, +{trafficDelayMinutes} min
+              </ThemedText>
+            </View>
+          ) : null}
+          <ScrollView style={styles.routePanelList} contentContainerStyle={styles.routePanelListContent}>
+            {displayOrders.map((order, idx) => {
+              const legOffset = hasDriverStart ? idx + 1 : idx;
+              const leg = legTimes ? (legTimes[legOffset - 1] || (idx === 0 && hasDriverStart ? legTimes[0] : null)) : null;
+              return (
+                <Pressable
+                  key={order.id}
+                  style={styles.routePanelStop}
+                  onPress={() => navigation.navigate('OrderDetail', { orderId: order.id })}
+                  testID={`route-stop-${order.id}`}
+                >
+                  <View style={[styles.routePanelStopNum, { backgroundColor: getMarkerColor(order) }]}>
+                    <Text style={styles.routePanelStopNumText}>{idx + 1}</Text>
+                  </View>
+                  <View style={styles.routePanelStopInfo}>
+                    <ThemedText variant="body" numberOfLines={1} style={styles.routePanelStopName}>
+                      {order.customerName}
+                    </ThemedText>
+                    <ThemedText variant="caption" color={Colors.textSecondary} numberOfLines={1}>
+                      {order.address}, {order.city}
+                    </ThemedText>
+                    <View style={styles.routePanelStopMeta}>
+                      <Feather name="clock" size={11} color={Colors.textMuted} />
+                      <Text style={styles.routePanelStopMetaText}>{order.scheduledTimeStart || '--:--'}</Text>
+                      {leg ? (
+                        <>
+                          <Feather name="truck" size={11} color={Colors.textMuted} style={{ marginLeft: 8 }} />
+                          <Text style={styles.routePanelStopMetaText}>{formatRouteDuration(leg.duration)}</Text>
+                        </>
+                      ) : null}
+                    </View>
+                  </View>
+                  <StatusBadge status={order.status} size="sm" />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -680,9 +761,104 @@ const createMapStyles = () => StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  containerRow: {
+    flexDirection: 'row',
+  },
   mapWrapper: {
     flex: 1,
     position: 'relative',
+  },
+  // Tablet-only route timeline side panel (landscape). Never rendered on phone.
+  routePanel: {
+    width: 340,
+    backgroundColor: Colors.surface,
+    borderLeftWidth: 1,
+    borderLeftColor: Colors.border,
+    paddingHorizontal: Spacing.md,
+  },
+  routePanelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  routePanelTitle: {
+    fontWeight: '700',
+  },
+  routePanelSummary: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+  },
+  routePanelSummaryItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  routePanelSummaryText: {
+    fontWeight: '600',
+  },
+  routePanelHint: {
+    marginBottom: Spacing.sm,
+  },
+  routePanelTraffic: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: '#FEF3C7',
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
+  },
+  routePanelList: {
+    flex: 1,
+  },
+  routePanelListContent: {
+    paddingBottom: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  routePanelStop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+    backgroundColor: Colors.background,
+    borderRadius: BorderRadius.md,
+  },
+  routePanelStopNum: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  routePanelStopNumText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  routePanelStopInfo: {
+    flex: 1,
+  },
+  routePanelStopName: {
+    fontWeight: '600',
+  },
+  routePanelStopMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  routePanelStopMetaText: {
+    fontSize: 11,
+    color: Colors.textMuted,
   },
   map: {
     ...StyleSheet.absoluteFillObject,

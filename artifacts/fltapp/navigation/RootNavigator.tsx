@@ -37,6 +37,7 @@ import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
 import { VoiceFab } from '../components/VoiceFab';
 import { useUrgentJobSocket } from '../hooks/useUrgentJobSocket';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useOrientationLock } from '../hooks/useOrientationLock';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { Colors } from '../constants/theme';
 import { FIELD_APP_ALLOWED_ROLES } from '../types';
@@ -96,6 +97,10 @@ function isUserRoleAllowed(role?: string): boolean {
 export function RootNavigator() {
   const { user, isLoading } = useAuth();
   const screenOptions = useScreenOptions();
+
+  // Lock phones to portrait and unlock tablets to rotate (app.json allows all
+  // orientations natively; this narrows it per device type at runtime).
+  useOrientationLock();
 
   // Initiera den enda offline-kön när användaren är inloggad (idempotent).
   useEffect(() => {
