@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, TextInput, Modal, ActivityIndicator, RefreshControl } from 'react-native';
+import React, { useState, useLayoutEffect, useCallback, useRef } from 'react';
+import { View, ScrollView, Pressable, StyleSheet, TextInput, Modal, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -10,6 +10,8 @@ import { Card } from '../components/Card';
 import { Colors, Spacing, FontSize, BorderRadius } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { apiRequest } from '../lib/query-client';
+import { buildCustomerReportsHtml, type CustomerReportRow } from '../lib/report-html';
+import { sharePdfFromHtml, shareCsv, toCsv, showExportSheet } from '../lib/export';
 import {
   CHANGE_REQUEST_CATEGORIES, CHANGE_REQUEST_STATUS_LABELS,
   type ChangeRequestCategory, type ChangeRequestStatus, type CustomerChangeRequest,
@@ -90,6 +92,83 @@ export function CustomerReportsScreen({ navigation }: any) {
     resolved: reports.filter(r => r.status === 'resolved').length,
     rejected: reports.filter(r => r.status === 'rejected').length,
   };
+
+  const exportRef = useRef({ reports, statusCounts });
+  exportRef.current = { reports, statusCounts };
+
+  const exportPdf = async () => {
+    const { reports: list, statusCounts: counts } = exportRef.current;
+    const rows: CustomerReportRow[] = list.map(r => ({
+      categoryLabel: CHANGE_REQUEST_CATEGORIES[r.category] || r.category,
+      statusLabel: CHANGE_REQUEST_STATUS_LABELS[r.status] || r.status,
+      severityLabel: r.severity ? (SEVERITY_LABELS[r.severity as Severity] || r.severity) : '',
+      description: r.description,
+      customerName: r.customerName,
+      objectName: r.objectName,
+      createdAt: formatDate(r.createdAt),
+      reviewedBy: r.reviewedBy,
+      reviewNotes: r.reviewNotes,
+    }));
+    try {
+      await sharePdfFromHtml(buildCustomerReportsHtml({ rows, counts, generatedAt: new Date() }), 'Kundrapporter');
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa PDF-rapporten.');
+    }
+  };
+
+  const exportCsv = async () => {
+    const { reports: list } = exportRef.current;
+    const rows = list.map(r => [
+      formatDate(r.createdAt),
+      CHANGE_REQUEST_CATEGORIES[r.category] || r.category,
+      r.severity ? (SEVERITY_LABELS[r.severity as Severity] || r.severity) : '',
+      CHANGE_REQUEST_STATUS_LABELS[r.status] || r.status,
+      r.customerName || '',
+      r.objectName || '',
+      r.description,
+      r.reviewedBy || '',
+      r.reviewNotes || '',
+    ]);
+    try {
+      await shareCsv(
+        toCsv(
+          ['Datum', 'Kategori', 'Allvarlighet', 'Status', 'Kund', 'Objekt', 'Beskrivning', 'Granskad av', 'Granskningsnotering'],
+          rows,
+        ),
+        'Kundrapporter',
+      );
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa CSV-filen.');
+    }
+  };
+
+  const openExportMenu = useCallback(() => {
+    if (exportRef.current.reports.length === 0) {
+      Alert.alert('Inga rapporter', 'Det finns inga kundrapporter att exportera.');
+      return;
+    }
+    showExportSheet('Exportera kundrapporter', [
+      { label: 'Dela som PDF', onPress: exportPdf },
+      { label: 'Exportera CSV (Excel)', onPress: exportCsv },
+    ]);
+  }, []);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={openExportMenu}
+          hitSlop={12}
+          style={{ paddingHorizontal: Spacing.sm }}
+          testID="button-export-customer-reports"
+          accessibilityRole="button"
+          accessibilityLabel="Exportera kundrapporter"
+        >
+          <Feather name="share" size={22} color={Colors.primary} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, openExportMenu]);
 
   return (
     <View style={styles.container} testID="screen-CustomerReports">

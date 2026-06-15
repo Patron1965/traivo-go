@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -24,6 +24,8 @@ import { apiRequest } from '../lib/query-client';
 import { offlineQueue } from '../utils/offlineQueue';
 import { hapticSuccess, hapticLight } from '../utils/haptics';
 import { isTerminalStatus } from '../lib/orderStatus';
+import { buildOrderSummaryHtml } from '../lib/report-html';
+import { sharePdfFromHtml } from '../lib/export';
 import type { Order, SubStep, Deviation, OrderStatus } from '../types';
 
 const COMMENT_MAX_LENGTH = 500;
@@ -333,6 +335,57 @@ export function OrderSummaryScreen({ route, navigation }: any) {
     hapticLight();
     setDeviationsExpanded(prev => !prev);
   }, [deviations.length]);
+
+  const exportDataRef = useRef({
+    order, subSteps, deviations, photos, docPhotos,
+    timeOnSiteSeconds, performer, utfordaCount, ejUtfordaCount, tillagdaCount, commentText,
+  });
+  exportDataRef.current = {
+    order, subSteps, deviations, photos, docPhotos,
+    timeOnSiteSeconds, performer, utfordaCount, ejUtfordaCount, tillagdaCount, commentText,
+  };
+
+  const handleExportPdf = useCallback(async () => {
+    const d = exportDataRef.current;
+    if (!d.order) return;
+    try {
+      hapticLight();
+      const html = buildOrderSummaryHtml({
+        order: d.order,
+        subSteps: d.subSteps,
+        deviations: d.deviations,
+        utfordaCount: d.utfordaCount,
+        ejUtfordaCount: d.ejUtfordaCount,
+        tillagdaCount: d.tillagdaCount,
+        photoUris: d.photos,
+        docPhotos: d.docPhotos.map(p => ({ base64Data: p.base64Data, tag: p.tag, contextLabel: p.contextLabel })),
+        timeOnSiteText: formatTimeOnSite(d.timeOnSiteSeconds),
+        performer: d.performer,
+        comment: d.commentText,
+        generatedAt: new Date(),
+      });
+      await sharePdfFromHtml(html, `Orderrapport_${d.order.orderNumber}`);
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa PDF-rapporten.');
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={handleExportPdf}
+          hitSlop={12}
+          style={{ paddingHorizontal: Spacing.sm }}
+          testID="button-export-order-pdf"
+          accessibilityRole="button"
+          accessibilityLabel="Exportera orderrapport som PDF"
+        >
+          <Feather name="share" size={22} color={Colors.primary} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, handleExportPdf]);
 
   if (isLoading && !order) {
     return (

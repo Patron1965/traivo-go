@@ -1,19 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   View,
   ScrollView,
   StyleSheet,
   Pressable,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { ThemedText } from '../components/ThemedText';
 import { Card } from '../components/Card';
 import { Colors, Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
+import { shareCsv, toCsv } from '../lib/export';
 
 type Period = 'week' | 'month';
 
@@ -59,9 +62,66 @@ export default function StatisticsScreen() {
   const [period, setPeriod] = useState<Period>('week');
   const [offset, setOffset] = useState(0);
 
+  const navigation = useNavigation<any>();
+
   const { data, isLoading, isError } = useQuery<StatisticsResponse>({
     queryKey: [`/api/mobile/statistics?period=${period}&offset=${offset}`],
   });
+
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const handleExportCsv = useCallback(async () => {
+    const d = dataRef.current;
+    if (!d) {
+      Alert.alert('Ingen statistik', 'Det finns ingen statistik att exportera ännu.');
+      return;
+    }
+    const cp = d.currentPeriod;
+    const pp = d.previousPeriod;
+    const summary = toCsv(['Mått', 'Nuvarande period', 'Föregående period'], [
+      ['Totalt antal ordrar', cp.totalOrders, pp.totalOrders],
+      ['Slutförda ordrar', cp.completedOrders, pp.completedOrders],
+      ['Misslyckade ordrar', cp.failedOrders, pp.failedOrders],
+      ['Ordrar med avvikelser', cp.ordersWithDeviations, pp.ordersWithDeviations],
+      ['Ordrar med kvittering', cp.ordersWithSignoff, pp.ordersWithSignoff],
+      ['Snitt tid per order (min)', Math.round(cp.avgTimePerOrder), Math.round(pp.avgTimePerOrder)],
+      ['Snitt restid (min)', Math.round(cp.avgTravelTime), Math.round(pp.avgTravelTime)],
+      ['Snitt tid på plats (min)', Math.round(cp.avgOnSiteTime), Math.round(pp.avgOnSiteTime)],
+    ]);
+    const daily = toCsv(
+      ['Datum', 'Dag', 'Resa (min)', 'På plats (min)', 'Arbete (min)'],
+      d.dailyBreakdown.map(day => [
+        day.date,
+        day.dayLabel,
+        Math.round(day.travel),
+        Math.round(day.onSite),
+        Math.round(day.working),
+      ]),
+    );
+    try {
+      await shareCsv(`${summary}\r\n\r\n${daily}`, `Statistik_${d.periodLabel || period}`);
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa CSV-filen.');
+    }
+  }, [period]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          onPress={handleExportCsv}
+          hitSlop={12}
+          style={{ paddingHorizontal: Spacing.sm }}
+          testID="button-export-statistics-csv"
+          accessibilityRole="button"
+          accessibilityLabel="Exportera statistik som CSV"
+        >
+          <Feather name="download" size={22} color={Colors.primary} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, handleExportCsv]);
 
   const maxBarValue = React.useMemo(() => {
     if (!data?.dailyBreakdown) return 1;

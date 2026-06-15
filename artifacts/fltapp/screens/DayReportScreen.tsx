@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { View, ScrollView, Pressable, Share, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Share, StyleSheet, Alert } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -11,7 +11,9 @@ import { Colors, Spacing, BorderRadius, FontSize } from '../constants/theme';
 import { useThemedStyles } from '../context/BrandingContext';
 import { formatDuration } from '../lib/format';
 import { apiRequest } from '../lib/query-client';
-import type { Order } from '../types';
+import { buildDayReportHtml, type DayReportReportData } from '../lib/report-html';
+import { sharePdfFromHtml, shareCsv, toCsv, showExportSheet } from '../lib/export';
+import { ORDER_STATUS_LABELS, type Order } from '../types';
 
 const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad'];
 const IMPOSSIBLE_STATUSES = ['impossible', 'failed'];
@@ -202,6 +204,70 @@ export function DayReportScreen() {
 
   const dateLabel = new Date().toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long' });
 
+  const buildDayReportData = (): DayReportReportData | null => {
+    if (!stats) return null;
+    return {
+      dateLabel,
+      total: stats.total,
+      finishedCount: stats.finished.length,
+      impossibleCount: stats.impossible.length,
+      remainingCount: stats.remaining.length,
+      plannedCount: stats.planned.length,
+      inProgressCount: stats.inProgress.length,
+      percentage: stats.percentage,
+      estimatedMin: stats.estimatedMin,
+      actualMin: stats.actualMin,
+      photos: stats.photos,
+      signatures: stats.signatures,
+      typeMap: stats.typeMap,
+      materials: stats.materials,
+      orders: stats.orders.map(o => ({
+        orderNumber: o.orderNumber,
+        customerName: o.customerName,
+        address: o.address,
+        statusLabel: ORDER_STATUS_LABELS[o.status] || o.status,
+      })),
+      generatedAt: new Date(),
+    };
+  };
+
+  const exportPdf = async () => {
+    const data = buildDayReportData();
+    if (!data) return;
+    try {
+      await sharePdfFromHtml(buildDayReportHtml(data), `Dagsrapport_${today}`);
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa PDF-rapporten.');
+    }
+  };
+
+  const exportCsv = async () => {
+    if (!stats) return;
+    const rows = stats.orders.map(o => [
+      o.orderNumber,
+      o.customerName,
+      o.address,
+      ORDER_STATUS_LABELS[o.status] || o.status,
+    ]);
+    try {
+      await shareCsv(toCsv(['Ordernr', 'Kund', 'Adress', 'Status'], rows), `Dagsrapport_${today}`);
+    } catch {
+      Alert.alert('Export misslyckades', 'Kunde inte skapa CSV-filen.');
+    }
+  };
+
+  const openExportMenu = () => {
+    if (!stats) {
+      Alert.alert('Inga uppdrag', 'Det finns inga uppdrag att exportera idag.');
+      return;
+    }
+    showExportSheet('Exportera dagsrapport', [
+      { label: 'Dela som PDF', onPress: exportPdf },
+      { label: 'Exportera CSV (Excel)', onPress: exportCsv },
+      { label: 'Dela som text', onPress: shareReport },
+    ]);
+  };
+
   return (
     <ScrollView
       style={s.container}
@@ -213,7 +279,7 @@ export function DayReportScreen() {
           <ThemedText variant="title" color={Colors.text}>Dagsrapport</ThemedText>
           <ThemedText variant="caption" color={Colors.textSecondary}>{dateLabel}</ThemedText>
         </View>
-        <Pressable style={s.shareBtn} onPress={shareReport} testID="button-share-report">
+        <Pressable style={s.shareBtn} onPress={openExportMenu} testID="button-share-report" accessibilityRole="button" accessibilityLabel="Exportera dagsrapport">
           <Feather name="share-2" size={20} color={Colors.primary} />
         </Pressable>
       </View>
