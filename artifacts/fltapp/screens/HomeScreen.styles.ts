@@ -251,6 +251,25 @@ export const createHomeStyles = () => StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.round,
   },
+  contextNudge: {
+    marginBottom: Spacing.sm,
+  },
+  contextNudgeContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  contextNudgeIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  contextNudgeText: {
+    flex: 1,
+    gap: 2,
+  },
   tenMinWarning: {
     marginBottom: Spacing.sm,
     borderLeftWidth: 3,

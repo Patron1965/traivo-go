@@ -135,6 +135,37 @@ export function SettingsScreen({ navigation }: { navigation: any }) {
             testID="switch-gps"
           />
         </View>
+        <View style={styles.divider} />
+        <View style={styles.settingRow}>
+          <View style={styles.settingLeft}>
+            <View style={[styles.iconCircle, { backgroundColor: Colors.successLight }]}>
+              <Feather name="battery-charging" size={16} color={Colors.success} />
+            </View>
+            <View style={styles.settingText}>
+              <ThemedText variant="body">Sparläge</ThemedText>
+              <ThemedText variant="caption" color={Colors.textSecondary}>
+                Glesare positionsuppdateringar och mindre bakgrundsarbete för att spara batteri
+              </ThemedText>
+            </View>
+          </View>
+          <Switch
+            value={settings.powerSaving}
+            onValueChange={(v) => handleToggle('powerSaving', null, v)}
+            trackColor={{ false: Colors.border, true: Colors.primary }}
+            thumbColor="#FFFFFF"
+            accessibilityRole="switch"
+            accessibilityLabel="Sparläge"
+            testID="switch-power-saving"
+          />
+        </View>
+        {isTracking && settings.powerSaving && !lowBattery ? (
+          <View style={styles.batteryWarning} testID="banner-power-saving">
+            <Feather name="battery-charging" size={14} color={Colors.success} />
+            <ThemedText variant="caption" color={Colors.textSecondary} style={{ flex: 1 }}>
+              Sparläge på — positionen uppdateras mer sällan för att spara batteri under passet.
+            </ThemedText>
+          </View>
+        ) : null}
         {isTracking && lowBattery ? (
           <View style={styles.batteryWarning} testID="banner-low-battery">
             <Feather name="battery" size={14} color={Colors.warning} />

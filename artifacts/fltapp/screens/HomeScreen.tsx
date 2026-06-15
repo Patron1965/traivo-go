@@ -7,6 +7,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
+import { triggerHaptic } from '../utils/haptics';
 import { useAuth } from '../context/AuthContext';
 import { ThemedText } from '../components/ThemedText';
 import { Colors, Spacing } from '../constants/theme';
@@ -26,6 +27,7 @@ import { SyncStatusRow } from '../components/home/SyncStatusRow';
 import { TeamPartnerBanner } from '../components/home/TeamPartnerBanner';
 import { BreakSuggestionCard } from '../components/home/BreakSuggestionCard';
 import { TenMinWarningCard } from '../components/home/TenMinWarningCard';
+import { ContextNudgeCard } from '../components/home/ContextNudgeCard';
 import { VoiceCommandOverlay } from '../components/home/VoiceCommandOverlay';
 import { CameraContextModal, type PhotoContext } from '../components/CameraContextModal';
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
@@ -35,12 +37,29 @@ import { computeNextStep, getCurrentOrderId } from '../lib/nextStep';
 import { getUncompletedTodoCount } from './TodoScreen';
 import { formatWorkTime, computeBreakSuggestion } from './HomeScreen.utils';
 import type { TimeSummary } from './HomeScreen.utils';
+import {
+  computeShiftStartNudge,
+  computeLastTaskNudge,
+  computeWeatherPhotoNudge,
+  computeNearNextOrderNudge,
+} from './HomeScreen.nudges';
+import type { ContextNudge } from './HomeScreen.nudges';
 import type { Order, DaySummary, WeatherData } from '../types';
 
 interface HomeNavigation {
   navigate: (screen: string, params?: Record<string, unknown>) => void;
   setOptions: (opts: Record<string, unknown>) => void;
 }
+
+const NUDGE_META: Record<
+  ContextNudge['type'],
+  { icon: React.ComponentProps<typeof Feather>['name']; color: string; opensCamera?: boolean }
+> = {
+  nearNextOrder: { icon: 'navigation', color: Colors.primary },
+  lastTask: { icon: 'flag', color: Colors.success },
+  weatherPhoto: { icon: 'camera', color: Colors.warning, opensCamera: true },
+  shiftStart: { icon: 'sunrise', color: Colors.info },
+};
 
 export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   const styles = useThemedStyles(createHomeStyles);
@@ -238,10 +257,47 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     return null;
   }, [orders]);
 
+  const [dismissedNudges, setDismissedNudges] = useState<Record<string, boolean>>({});
+  const dismissNudge = useCallback((key: string) => {
+    triggerHaptic('light');
+    setDismissedNudges(prev => ({ ...prev, [key]: true }));
+  }, []);
+
+  const contextNudges = useMemo(() => {
+    const list: ContextNudge[] = [];
+    // Nästan framme har högst prioritet (tidskänsligt), sedan sista uppdraget,
+    // väderknuff och slutligen skiftöversikt.
+    const near = computeNearNextOrderNudge(nextOrder, nextOrderDistance?.distanceKm, !!geofenceArrival);
+    if (near) list.push(near);
+    const last = computeLastTaskNudge(orders);
+    if (last) list.push(last);
+    const photo = computeWeatherPhotoNudge(weather, activeOrders.length > 0);
+    if (photo) list.push(photo);
+    // Skiftöversikt döljs när en 10-minutersvarning redan upptar JUST NU-zonen.
+    if (!(tenMinWarning && !tenMinWarningDismissed)) {
+      const shift = computeShiftStartNudge(orders);
+      if (shift) list.push(shift);
+    }
+    // Begränsa till de två högst prioriterade så att NOTISER-zonen inte blir
+    // överbelamrad (t.ex. när både "nästan framme" och "1 uppdrag kvar" matchar).
+    return list.filter(n => !dismissedNudges[n.key]).slice(0, 2);
+  }, [
+    nextOrder,
+    nextOrderDistance?.distanceKm,
+    geofenceArrival,
+    orders,
+    weather,
+    activeOrders.length,
+    tenMinWarning,
+    tenMinWarningDismissed,
+    dismissedNudges,
+  ]);
+
   // Determine which zones have content to render
   const hasJustNow = totalCount > 0 || !!nextOrder || !!timeSummary || (tenMinWarning && !tenMinWarningDismissed);
   const hasIdag = totalCount > 0 || !!taskSummary || activeOrders.length > 0;
   const hasNotices =
+    contextNudges.length > 0 ||
     todoCount > 0 ||
     pendingCount > 0 ||
     (carryOverOrders.length > 0 && !carryOverDismissed) ||
@@ -415,6 +471,36 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
             <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
               NOTISER
             </ThemedText>
+            {contextNudges.map(nudge => {
+              const meta = NUDGE_META[nudge.type];
+              const onAction = nudge.orderId
+                ? () => {
+                    triggerHaptic('light');
+                    navigation.navigate('OrderDetail', { orderId: nudge.orderId });
+                  }
+                : meta.opensCamera && nextOrder
+                ? () => {
+                    triggerHaptic('light');
+                    navigation.navigate('CameraCapture', {
+                      orderId: nextOrder.id,
+                      contextType: 'documentation',
+                      contextLabel: 'Dokumentation',
+                    });
+                  }
+                : undefined;
+              return (
+                <ContextNudgeCard
+                  key={nudge.key}
+                  icon={meta.icon}
+                  iconColor={meta.color}
+                  title={nudge.title}
+                  body={nudge.body}
+                  onAction={onAction}
+                  onDismiss={() => dismissNudge(nudge.key)}
+                  testID={`nudge-${nudge.type}`}
+                />
+              );
+            })}
             {todoCount > 0 ? (
               <Pressable style={styles.todoRow} onPress={() => navigation.navigate('Todo')} testID="row-home-todos">
                 <View style={styles.todoIconCircle}>

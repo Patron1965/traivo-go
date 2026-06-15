@@ -14,6 +14,9 @@ export interface AppSettings {
   mapApp: MapApp;
   // Minutter i bakgrunden innan appen låser sig automatiskt bakom PIN/biometri.
   autoLockMinutes: number;
+  // Sparläge: glesare GPS-uppdateringar och mindre bakgrundsarbete för att spara
+  // batteri under långa pass, oavsett aktuell batterinivå.
+  powerSaving: boolean;
 }
 
 // Tillåtna val för auto-lås-timern (i minuter). Default 5 behåller tidigare beteende.
@@ -28,6 +31,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   darkMode: false,
   mapApp: 'google',
   autoLockMinutes: DEFAULT_AUTO_LOCK_MINUTES,
+  powerSaving: false,
 };
 
 let globalSettings: AppSettings = { ...DEFAULT_SETTINGS };
@@ -62,6 +66,15 @@ export async function saveGlobalSettings(updated: AppSettings): Promise<void> {
 
 export function getSettings(): AppSettings {
   return globalSettings;
+}
+
+// Lågnivåprenumeration för icke-React-moduler (t.ex. GPS-singletonen) som behöver
+// reagera direkt när inställningar ändras, utan att vänta på nästa polling-tick.
+export function subscribeSettings(listener: Listener): () => void {
+  listeners.push(listener);
+  return () => {
+    listeners = listeners.filter(l => l !== listener);
+  };
 }
 
 export function useSettings() {

@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../lib/query-client';
 import { triggerNotification, NotificationFeedbackType } from '../lib/haptics';
+import { getSettings, subscribeSettings } from '../lib/settings';
 import type { GpsPosition } from '../types';
 
 const GPS_INTERVAL_MOVING = 15000;
@@ -96,6 +97,13 @@ let globalListeners: Listener[] = [];
 let globalActiveCount = 0;
 let currentInterval = GPS_INTERVAL_MOVING;
 let globalCurrentOrderId: string | null = null;
+// Speglar inställningen `powerSaving`. När den är på tvingar vi fram den glesa
+// LOW-kadensen oavsett batterinivå (kritiskt batteri vinner fortfarande).
+let globalPowerSaving = false;
+let settingsUnsub: (() => void) | null = null;
+// Senast observerade rörelsestatus, så att en sparläges-växling kan räkna om
+// kadensen mot rätt rörelse-tier utan att vänta på nästa GPS-tick.
+let globalLastMoving = false;
 
 function notifyListeners() {
   const snapshot = { ...globalState };
@@ -277,10 +285,18 @@ function isLowBattery(level: number | null, charging: boolean): boolean {
   return level != null && !charging && level <= BATTERY_LOW_THRESHOLD;
 }
 
-function computeInterval(isMoving: boolean, level: number | null, charging: boolean): number {
+function computeInterval(
+  isMoving: boolean,
+  level: number | null,
+  charging: boolean,
+  powerSaving: boolean,
+): number {
   const critical = level != null && !charging && level <= BATTERY_CRITICAL_THRESHOLD;
   if (critical) return isMoving ? GPS_INTERVAL_MOVING_CRITICAL : GPS_INTERVAL_IDLE_CRITICAL;
-  if (isLowBattery(level, charging)) return isMoving ? GPS_INTERVAL_MOVING_LOW : GPS_INTERVAL_IDLE_LOW;
+  // Sparläget tvingar fram den glesa LOW-kadensen även med fullt batteri.
+  if (powerSaving || isLowBattery(level, charging)) {
+    return isMoving ? GPS_INTERVAL_MOVING_LOW : GPS_INTERVAL_IDLE_LOW;
+  }
   return isMoving ? GPS_INTERVAL_MOVING : GPS_INTERVAL_IDLE;
 }
 
@@ -310,9 +326,10 @@ async function startTrackingGlobal() {
 
   const initialBattery = await getBatteryInfoGlobal();
   applyBatteryReading(initialBattery.level, initialBattery.charging);
+  globalPowerSaving = getSettings().powerSaving;
   // Start at the moving cadence so a driver who begins tracking already in
   // motion gets a fast first fix; the tick below relaxes it when stationary.
-  currentInterval = computeInterval(true, initialBattery.level, initialBattery.charging);
+  currentInterval = computeInterval(true, initialBattery.level, initialBattery.charging, globalPowerSaving);
 
   const startInterval = () => {
     if (globalIntervalId) clearInterval(globalIntervalId);
@@ -324,7 +341,8 @@ async function startTrackingGlobal() {
         const battery = await getBatteryInfoGlobal();
         applyBatteryReading(battery.level, battery.charging);
         const isMoving = (p.speed || 0) > SPEED_THRESHOLD;
-        const desiredInterval = computeInterval(isMoving, battery.level, battery.charging);
+        globalLastMoving = isMoving;
+        const desiredInterval = computeInterval(isMoving, battery.level, battery.charging, globalPowerSaving);
         if (desiredInterval !== currentInterval) {
           currentInterval = desiredInterval;
           startInterval();
@@ -333,7 +351,31 @@ async function startTrackingGlobal() {
     }, currentInterval);
   };
 
+  // Starta i moving-tier (currentInterval = GPS_INTERVAL_MOVING) så att en tidig
+  // sparlägesväxling, innan första GPS-ticken hunnit mäta hastighet, räknar om
+  // mot rätt rörelse-tier istället för att felaktigt anta stillastående.
+  globalLastMoving = true;
   startInterval();
+
+  // Reagera direkt när användaren slår av/på sparläget istället för att vänta
+  // på nästa GPS-tick (som kan dröja upp till 5 min vid kritiskt batteri).
+  if (!settingsUnsub) {
+    settingsUnsub = subscribeSettings((s) => {
+      if (s.powerSaving === globalPowerSaving) return;
+      globalPowerSaving = s.powerSaving;
+      if (!globalState.isTracking) return;
+      const desiredInterval = computeInterval(
+        globalLastMoving,
+        globalState.batteryLevel,
+        globalState.batteryCharging,
+        globalPowerSaving,
+      );
+      if (desiredInterval !== currentInterval) {
+        currentInterval = desiredInterval;
+        startInterval();
+      }
+    });
+  }
 }
 
 async function stopTrackingGlobal() {
