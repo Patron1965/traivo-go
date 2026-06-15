@@ -288,6 +288,34 @@ router.patch('/orders/:id/status', async (req, res) => {
         res.status(403).json({ error: 'Uppdraget är låst - beroende uppdrag ej slutförda' });
         return;
       }
+      // Optimistlås-/konfliktkontroll: om klienten skickar med basläget
+      // (baseStatus/baseUpdatedAt) som ändringen utgick från och serverns nuvarande
+      // läge har hunnit ändras (t.ex. av utdelaren) svarar vi 409 så att appen kan
+      // visa "Behåll mitt / Acceptera ändring / Visa båda". force=true kringgår.
+      {
+        const force = req.body.force === true;
+        const { baseStatus, baseUpdatedAt } = req.body;
+        const hasBase = baseStatus !== undefined || baseUpdatedAt !== undefined;
+        const statusDrifted = baseStatus !== undefined && order.status !== baseStatus;
+        const timeDrifted = baseUpdatedAt !== undefined && order.updatedAt !== undefined && baseUpdatedAt !== order.updatedAt;
+        if (!force && hasBase && (statusDrifted || timeDrifted)) {
+          req.log?.warn?.({ orderId: String(order.id), serverStatus: order.status, baseStatus, newStatus }, '[order-status] konflikt upptäckt');
+          res.status(409).json({
+            error: 'Konflikt upptäckt',
+            conflict: {
+              entityType: 'order',
+              entityId: String(order.id),
+              reason: statusDrifted
+                ? `Status ändrades till "${order.status}" av någon annan.`
+                : 'Uppdraget har ändrats sedan din senaste hämtning.',
+              server: { status: order.status, updatedAt: order.updatedAt },
+              mine: { status: newStatus, updatedAt: baseUpdatedAt },
+              base: { status: baseStatus, updatedAt: baseUpdatedAt },
+            },
+          });
+          return;
+        }
+      }
       order.status = newStatus;
       if (newStatus === 'on_site' || newStatus === 'in_progress' || newStatus === 'paborjad' || newStatus === 'planerad_las' || newStatus === 'en_route') {
         order.actualStartTime = order.actualStartTime || new Date().toISOString();
@@ -323,6 +351,10 @@ router.patch('/orders/:id/status', async (req, res) => {
       }
       if (newStatus === 'fakturerad') {
         order.completedAt = order.completedAt || new Date().toISOString();
+      }
+      order.updatedAt = new Date().toISOString();
+      if (req.body.force === true && req.body.conflictResolution === 'keep_mine') {
+        req.log?.info?.({ orderId: String(order.id), newStatus }, '[order-status] konflikt löst: behåll mitt (force)');
       }
       const driverId = String(order.resourceId || MOCK_RESOURCE.id);
       try {

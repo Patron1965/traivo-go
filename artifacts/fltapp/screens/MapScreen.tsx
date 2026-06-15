@@ -13,7 +13,7 @@ import { formatDuration } from '../lib/format';
 import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useTeam } from '../hooks/useTeam';
 import { useAuth } from '../context/AuthContext';
-import { useOfflineSync } from '../hooks/useOfflineSync';
+import { cacheRouteData, getCachedRouteData, cacheOrderData, getCachedOrderData } from '../utils/offlineCache';
 import { useRouteOptimization } from '../hooks/useRouteOptimization';
 import { useWebSocket } from '../hooks/useWebSocket';
 import type { Order } from '../types';
@@ -167,7 +167,6 @@ export function MapScreen({ navigation }: any) {
   const { data: breakConfig } = useQuery<{ enabled: boolean; durationMinutes: number; earliestSeconds: number; latestSeconds: number }>({
     queryKey: ['/api/mobile/break-config'],
   });
-  const { cacheRouteData, getCachedRouteData, cacheOrderData, getCachedOrderData } = useOfflineSync();
   const { status: optStatus, progress: optProgress, isOptimizing, submitOptimization } = useRouteOptimization();
   const { user } = useAuth();
   const hasFittedForOptRef = useRef(false);

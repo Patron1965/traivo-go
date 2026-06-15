@@ -250,11 +250,38 @@ export function OrderSummaryScreen({ route, navigation }: any) {
     // 2) Complete the order. Target 'utford' explicitly — this is the
     // "Klarmarkera uppdrag" action, not a single-step quick-advance.
     const statusUrl = `/api/mobile/orders/${orderId}/status`;
-    const statusBody: { status: OrderStatus; actualDuration?: number } = { status: 'utford' as OrderStatus };
+    // Skicka med basläget (status + updatedAt) så servern kan upptäcka om någon
+    // annan hunnit ändra uppdraget och svara 409 (konfliktlösning).
+    const statusBody: {
+      status: OrderStatus;
+      actualDuration?: number;
+      baseStatus?: string;
+      baseUpdatedAt?: string;
+    } = {
+      status: 'utford' as OrderStatus,
+      baseStatus: order.status,
+      baseUpdatedAt: (order as any).updatedAt,
+    };
     if (order.actualStartTime) {
       const startMs = new Date(order.actualStartTime).getTime();
       statusBody.actualDuration = Math.round((Date.now() - startMs) / 60000);
     }
+
+    // Köpost för replay/konflikt. Dedupliceras på method:url och bär basläget så
+    // konfliktlösaren kan visa "Behåll mitt / Acceptera ändring / Visa båda".
+    const statusAction = {
+      method: 'PATCH' as const,
+      url: statusUrl,
+      body: statusBody,
+      dedupeKey: `PATCH:${statusUrl}`,
+      metadata: {
+        entityType: 'order',
+        entityId: String(orderId),
+        actionLabel: 'Klarmarkera uppdrag',
+        baseSnapshot: { status: order.status, updatedAt: (order as any).updatedAt },
+        allowOverride: true,
+      },
+    };
 
     try {
       await apiRequest('PATCH', statusUrl, statusBody);
@@ -263,8 +290,16 @@ export function OrderSummaryScreen({ route, navigation }: any) {
       Alert.alert('Uppdrag klarmarkerat', `${order.orderNumber} har skickats in.`);
       navigation.goBack();
     } catch (e: any) {
-      if (isRetryableError(e)) {
-        await offlineQueue.add({ method: 'PATCH', url: statusUrl, body: statusBody });
+      if (e?.status === 409) {
+        // Konflikt online: lämna över till konfliktlösaren i stället för att backa.
+        await offlineQueue.addAsConflict(statusAction, e?.body?.conflict);
+        Alert.alert(
+          'Konflikt upptäckt',
+          'Uppdraget har ändrats av någon annan. Välj hur konflikten ska lösas under synksymbolen.',
+        );
+        navigation.goBack();
+      } else if (isRetryableError(e)) {
+        await offlineQueue.add(statusAction);
         offlineQueue.processQueue();
         // Deliberately do NOT invalidate here: the PATCH has not been applied
         // server-side yet, so a refetch would overwrite the optimistic 'utford'

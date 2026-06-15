@@ -30,6 +30,8 @@ import { AIAssistantScreen } from '../screens/AIAssistantScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { HeaderRightButtons } from '../components/HeaderRightButtons';
 import { OfflineIndicator } from '../components/OfflineIndicator';
+import { OfflineConflictResolver } from '../components/OfflineConflictResolver';
+import { offlineQueue } from '../utils/offlineQueue';
 import { UrgentJobModal } from '../components/urgent/UrgentJobModal';
 import { UrgentJobBanner } from '../components/urgent/UrgentJobBanner';
 import { VoiceFab } from '../components/VoiceFab';
@@ -95,6 +97,11 @@ export function RootNavigator() {
   const { user, isLoading } = useAuth();
   const screenOptions = useScreenOptions();
 
+  // Initiera den enda offline-kön när användaren är inloggad (idempotent).
+  useEffect(() => {
+    if (user) offlineQueue.init();
+  }, [user]);
+
   if (isLoading) {
     return (
       <View style={styles.loading}>
@@ -108,6 +115,7 @@ export function RootNavigator() {
   return (
     <View style={{ flex: 1 }}>
       <OfflineIndicator />
+      <OfflineConflictResolver />
       <Stack.Navigator
         screenOptions={{
           ...screenOptions,
