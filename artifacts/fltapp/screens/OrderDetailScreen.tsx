@@ -422,7 +422,7 @@ const ActionButtons = React.memo(function ActionButtons({
   );
 });
 
-export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId }: any) {
+export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId, onNavigateToOrder }: any) {
   const styles = useThemedStyles(createOrderDetailStyles);
   // Reusable as both a stack screen (route params) and an embedded master-detail
   // pane (props). In embedded mode there is no native stack header, so header
@@ -590,10 +590,28 @@ export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId
         if (found) { nextOrder = found; break; }
       }
     }
+    if (embedded) {
+      // Master-detail pane: navigation is the tab navigator (no stack `replace`).
+      // Move the selection in the parent OrdersScreen instead; null clears it and
+      // the parent's auto-select effect falls back to the current/first order.
+      onNavigateToOrder?.(nextOrder ? nextOrder.id : null);
+      return;
+    }
     if (nextOrder) {
       navigation.replace('OrderDetail', { orderId: nextOrder.id });
     } else {
       navigation.navigate('MainTabs', { screen: 'OrdersTab' });
+    }
+  }
+
+  // Open another order (parent / dependency links). In the embedded master-detail
+  // pane the navigation prop is the tab navigator (no stack `push`), so switch the
+  // selected order in the parent instead; the stack screen keeps `push`.
+  function openOrder(id: number | string) {
+    if (embedded) {
+      onNavigateToOrder?.(id);
+    } else {
+      navigation.push('OrderDetail', { orderId: id });
     }
   }
 
@@ -1215,7 +1233,7 @@ export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId
                 </ThemedText>
                 {order.parentWorkOrderId != null ? (
                   <Pressable
-                    onPress={() => navigation.push('OrderDetail', { orderId: order.parentWorkOrderId as number | string })}
+                    onPress={() => openOrder(order.parentWorkOrderId as number | string)}
                     testID="link-parent-order"
                   >
                     <ThemedText variant="caption" color={Colors.primary} style={styles.blockedDepLink}>
@@ -1269,7 +1287,7 @@ export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId
                 {(dependencyStatus?.filter(d => d.isBlocking) ?? []).map(dep => (
                   <Pressable
                     key={dep.orderId}
-                    onPress={() => navigation.push('OrderDetail', { orderId: dep.orderId })}
+                    onPress={() => openOrder(dep.orderId)}
                     testID={`link-dep-${dep.orderId}`}
                   >
                     <ThemedText variant="caption" color={Colors.primary} style={styles.blockedDepLink}>
@@ -1342,7 +1360,7 @@ export function OrderDetailScreen({ route, navigation, embedded, embeddedOrderId
                 <Pressable
                   key={dep.orderId}
                   style={styles.depRow}
-                  onPress={() => navigation.push('OrderDetail', { orderId: dep.orderId })}
+                  onPress={() => openOrder(dep.orderId)}
                   testID={`dep-link-${dep.orderId}`}
                 >
                   <Feather

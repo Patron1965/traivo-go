@@ -1260,7 +1260,7 @@ export function OrdersScreen({ navigation }: any) {
       <View style={[styles.container, styles.splitRow]}>
         <View style={styles.splitListPane}>{listColumn}</View>
         <View style={styles.splitDetailPane}>
-          <OrderDetailScreen embedded embeddedOrderId={selectedOrderId} navigation={navigation} />
+          <OrderDetailScreen embedded embeddedOrderId={selectedOrderId} navigation={navigation} onNavigateToOrder={setSelectedOrderId} />
         </View>
       </View>
     );
