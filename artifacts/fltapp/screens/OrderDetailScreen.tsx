@@ -106,8 +106,18 @@ const ON_SITE_TO_EN_ROUTE: Record<string, OrderStatus> = {
   on_site: 'en_route',
 };
 
+// Pre-departure / back-office statuses fold into the field-driver entry point so
+// advancing them from the detail screen is never a silent no-op (mirrors how
+// lib/orderStatus treats these legacy start statuses for Home & Orders).
+const PRE_DEPARTURE_NORMALIZE: Record<string, OrderStatus> = {
+  ny: 'planerad_resurs',
+  planerad: 'planerad_resurs',
+  skapad: 'planerad_resurs',
+  planerad_pre: 'planerad_resurs',
+};
+
 function normalizeStatus(status: OrderStatus): OrderStatus {
-  return ON_SITE_TO_EN_ROUTE[status] || status;
+  return ON_SITE_TO_EN_ROUTE[status] || PRE_DEPARTURE_NORMALIZE[status] || status;
 }
 
 function isFieldDriverFlow(status: OrderStatus): boolean {
@@ -571,6 +581,10 @@ export function OrderDetailScreen({ route, navigation }: any) {
   }
 
   function startAutoAdvance() {
+    if (autoAdvanceTimerRef.current) {
+      clearInterval(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
     setShowAutoAdvance(true);
     setAutoAdvanceCountdown(5);
     let count = 5;
@@ -594,6 +608,18 @@ export function OrderDetailScreen({ route, navigation }: any) {
     setShowAutoAdvance(false);
     setAutoAdvanceCountdown(5);
   }
+
+  // Clear the auto-advance countdown interval if the screen unmounts mid-count
+  // (e.g. user navigates away before it fires) so it can't tick on an unmounted
+  // component or navigate unexpectedly.
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceTimerRef.current) {
+        clearInterval(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const subStepMutation = useMutation({
     mutationFn: ({ stepId, completed }: { stepId: number; completed: boolean }) =>

@@ -35,9 +35,10 @@ interface OrderPreviewListProps {
   ordersLoading: boolean;
   navigation: { navigate: (screen: string, params?: Record<string, unknown>) => void };
   currentPosition: { latitude: number; longitude: number } | null | undefined;
+  currentOrderId?: string | number | null;
 }
 
-export function OrderPreviewList({ orders, ordersLoading, navigation, currentPosition }: OrderPreviewListProps) {
+export function OrderPreviewList({ orders, ordersLoading, navigation, currentPosition, currentOrderId }: OrderPreviewListProps) {
   const styles = useThemedStyles(createHomeStyles);
   return (
     <>
@@ -58,19 +59,32 @@ export function OrderPreviewList({ orders, ordersLoading, navigation, currentPos
       {ordersLoading ? (
         <ActivityIndicator color={Colors.primary} style={styles.loader} />
       ) : (
-        orders.slice(0, 3).map((order) => (
+        orders.slice(0, 3).map((order, index) => {
+          const isCurrent = currentOrderId != null && order.id === currentOrderId;
+          return (
           <Pressable
             key={order.id}
             onPress={() => navigation.navigate('OrderDetail', { orderId: order.id })}
             testID={`card-order-${order.id}`}
           >
-            <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null]}>
+            <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, isCurrent ? styles.currentHighlight : null]}>
               <View style={[styles.statusStripe, { backgroundColor: getStatusBorderColor(order.status) }]} />
               <View style={styles.orderInner}>
                 <View style={styles.orderHeader}>
                   <View style={styles.orderInfo}>
                     <View style={styles.orderNumberRow}>
+                      <View style={[styles.seqBadge, isCurrent ? styles.seqBadgeCurrent : null]}>
+                        <ThemedText variant="caption" style={[styles.seqBadgeText, isCurrent ? styles.seqBadgeTextCurrent : null]}>
+                          {index + 1}
+                        </ThemedText>
+                      </View>
                       <ThemedText variant="label">{order.orderNumber}</ThemedText>
+                      {isCurrent ? (
+                        <View style={styles.onTurTag}>
+                          <Feather name="play" size={10} color={Colors.textInverse} />
+                          <ThemedText variant="caption" color={Colors.textInverse} style={styles.onTurTagText}>PÅ TUR</ThemedText>
+                        </View>
+                      ) : null}
                       {order.executionCodes && order.executionCodes.length > 0 ? (
                         <View style={styles.execCodesRow}>
                           {order.executionCodes.map(ec => (
@@ -173,7 +187,8 @@ export function OrderPreviewList({ orders, ordersLoading, navigation, currentPos
               </View>
             </Card>
           </Pressable>
-        ))
+          );
+        })
       )}
     </>
   );

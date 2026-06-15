@@ -30,6 +30,9 @@ import { useGpsTracking } from '../hooks/useGpsTracking';
 import { useAuth } from '../context/AuthContext';
 import { useUrgentJob } from '../context/UrgentJobContext';
 import type { Order, OrderStatus } from '../types';
+import { getNextStatus, getNextStatusLabel } from '../lib/orderStatus';
+import { getDayProgress, getCurrentOrderId } from '../lib/nextStep';
+import { getJobActions } from '../components/JobActionBar';
 
 function getStatusProgress(status: OrderStatus): number {
   const map: Record<string, number> = {
@@ -99,44 +102,8 @@ function getStatusBorderColor(status: OrderStatus): string {
   }
 }
 
-function getNextStatus(current: OrderStatus): OrderStatus | null {
-  const flow: Record<string, OrderStatus> = {
-    ny: 'planerad_resurs',
-    planerad: 'planerad_resurs',
-    planned: 'dispatched',
-    dispatched: 'en_route',
-    en_route: 'on_site',
-    on_site: 'in_progress',
-    in_progress: 'completed',
-    skapad: 'planerad_pre',
-    planerad_pre: 'planerad_resurs',
-    planerad_resurs: 'paborjad',
-    planerad_las: 'paborjad',
-    paborjad: 'utford',
-  };
-  return flow[current] || null;
-}
-
-function getNextStatusLabel(current: OrderStatus): string {
-  const labels: Record<string, string> = {
-    ny: 'Starta',
-    planerad: 'Starta',
-    planned: 'Starta',
-    dispatched: 'På väg',
-    en_route: 'På plats',
-    on_site: 'Börja',
-    in_progress: 'Klar',
-    skapad: 'Starta',
-    planerad_pre: 'Starta',
-    planerad_resurs: 'Starta',
-    planerad_las: 'Starta',
-    paborjad: 'Utför',
-  };
-  return labels[current] || 'Starta';
-}
-
 function isFinishedOrder(status: OrderStatus): boolean {
-  return ['completed', 'utford', 'avslutad', 'fakturerad'].includes(status);
+  return ['completed', 'utford', 'avslutad', 'fakturerad', 'impossible', 'failed'].includes(status);
 }
 
 function canSwipe(order: Order): boolean {
@@ -190,6 +157,9 @@ function SwipeableOrderCard({
   isFirstSwipeable,
   isEscalatedUrgent,
   conflictInfo,
+  seq,
+  isCurrent,
+  navigation,
 }: {
   order: Order;
   onPress: () => void;
@@ -199,6 +169,9 @@ function SwipeableOrderCard({
   isFirstSwipeable?: boolean;
   isEscalatedUrgent?: boolean;
   conflictInfo?: ConflictInfo;
+  seq?: number;
+  isCurrent?: boolean;
+  navigation: { navigate: (screen: string, params?: Record<string, unknown>) => void };
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const translateX = useSharedValue(0);
@@ -326,6 +299,8 @@ function SwipeableOrderCard({
                   isFirstSwipeable={isFirstSwipeable}
                   isEscalatedUrgent={isEscalatedUrgent}
                   conflictInfo={conflictInfo}
+                  seq={seq}
+                  isCurrent={isCurrent}
                 />
               </Pressable>
             </Animated.View>
@@ -342,6 +317,8 @@ function SwipeableOrderCard({
             isFirstSwipeable={false}
             isEscalatedUrgent={isEscalatedUrgent}
             conflictInfo={conflictInfo}
+            seq={seq}
+            isCurrent={isCurrent}
           />
         </Pressable>
       )}
@@ -362,10 +339,17 @@ function SwipeableOrderCard({
                 <ThemedText variant="body">Framsteg → {getNextStatusLabel(order.status)}</ThemedText>
               </Pressable>
             ) : null}
-            <Pressable style={longPressStyles.action} onPress={() => { setShowLongPressModal(false); onDeviation(order.id); }} testID="lp-deviation">
-              <Feather name="alert-triangle" size={18} color={Colors.warning} />
-              <ThemedText variant="body">Rapportera avvikelse</ThemedText>
-            </Pressable>
+            {getJobActions(order, navigation).map(action => (
+              <Pressable
+                key={action.key}
+                style={longPressStyles.action}
+                onPress={() => { setShowLongPressModal(false); action.onPress(); }}
+                testID={`lp-action-${action.key}`}
+              >
+                <Feather name={action.icon as any} size={18} color={action.color} />
+                <ThemedText variant="body">{action.label}</ThemedText>
+              </Pressable>
+            ))}
             <Pressable style={[longPressStyles.action, longPressStyles.cancelAction]} onPress={() => setShowLongPressModal(false)} testID="lp-cancel">
               <ThemedText variant="body" color={Colors.textMuted}>Avbryt</ThemedText>
             </Pressable>
@@ -422,6 +406,8 @@ function OrderCardContent({
   isFirstSwipeable,
   isEscalatedUrgent,
   conflictInfo,
+  seq,
+  isCurrent,
 }: {
   order: Order;
   completedSteps: number;
@@ -431,6 +417,8 @@ function OrderCardContent({
   isFirstSwipeable?: boolean;
   isEscalatedUrgent?: boolean;
   conflictInfo?: ConflictInfo;
+  seq?: number;
+  isCurrent?: boolean;
 }) {
   const styles = useThemedStyles(createOrdersStyles);
   const finished = isFinishedOrder(order.status);
@@ -461,7 +449,7 @@ function OrderCardContent({
   })();
 
   return (
-    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null]}>
+    <Card style={[styles.orderCard, order.isLocked ? styles.lockedCard : null, finished ? styles.finishedCard : null, isCurrent && !finished ? styles.currentCard : null, conflictInfo ? { borderWidth: 2, borderColor: conflictInfo.severity === 'danger' ? Colors.danger : Colors.warning } : null]}>
       <View style={[styles.statusStripe, { backgroundColor: order.isOfflineOnly ? Colors.warning : getStatusBorderColor(order.status) }]} />
       {finished ? (
         <View style={styles.finishedCheckOverlay}>
@@ -489,7 +477,20 @@ function OrderCardContent({
           <View style={styles.orderContent}>
             <View style={styles.orderTopRow}>
               <View style={styles.orderNumberWithCodes}>
+                {seq != null ? (
+                  <View style={[styles.seqBadge, isCurrent && !finished ? styles.seqBadgeCurrent : null, finished ? styles.seqBadgeFinished : null]}>
+                    <ThemedText variant="caption" style={[styles.seqBadgeText, isCurrent && !finished ? styles.seqBadgeTextCurrent : null]}>
+                      {seq}
+                    </ThemedText>
+                  </View>
+                ) : null}
                 <ThemedText variant="label" color={finished ? Colors.textMuted : undefined}>{order.orderNumber}</ThemedText>
+                {isCurrent && !finished ? (
+                  <View style={styles.onTurTag}>
+                    <Feather name="play" size={9} color={Colors.textInverse} />
+                    <ThemedText variant="caption" color={Colors.textInverse} style={styles.onTurTagText}>PÅ TUR</ThemedText>
+                  </View>
+                ) : null}
                 {order.executionCodes && order.executionCodes.length > 0 ? (
                   <View style={styles.execCodesRow}>
                     {order.executionCodes.map(ec => (
@@ -733,7 +734,7 @@ export function OrdersScreen({ navigation }: any) {
     setRefreshing(false);
   }, [refetch]);
 
-  const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad'];
+  const FINISHED_STATUSES = ['utford', 'completed', 'avslutad', 'fakturerad', 'impossible', 'failed'];
 
   const conflictMap = useMemo(() => {
     const map = new Map<string | number, ConflictInfo>();
@@ -794,8 +795,12 @@ export function OrdersScreen({ navigation }: any) {
   }, [navigation]);
 
   const firstSwipeableId = filteredOrders.find(o => canSwipe(o))?.id;
+  // Derive "current" from the raw day dataset (not the display-sorted/escalated
+  // list) so Home and Orders always agree on which job is "på tur".
+  const currentOrderId = getCurrentOrderId(orders || []);
+  const dayProgress = getDayProgress(orders);
 
-  const renderOrder = useCallback(({ item: order }: { item: Order }) => {
+  const renderOrder = useCallback(({ item: order, index }: { item: Order; index: number }) => {
     const trafficLeg = trafficLegMap.get(order.id);
     let travelTime: string | null = null;
     if (trafficLeg) {
@@ -819,9 +824,12 @@ export function OrdersScreen({ navigation }: any) {
         isFirstSwipeable={order.id === firstSwipeableId}
         isEscalatedUrgent={isEscalated}
         conflictInfo={conflictMap.get(order.id)}
+        seq={index + 1}
+        isCurrent={currentOrderId != null && order.id === currentOrderId}
+        navigation={navigation}
       />
     );
-  }, [currentPosition, navigation, handleAdvance, handleDeviation, firstSwipeableId, trafficLegMap, escalatedOrderId, conflictMap]);
+  }, [currentPosition, navigation, handleAdvance, handleDeviation, firstSwipeableId, trafficLegMap, escalatedOrderId, conflictMap, currentOrderId]);
 
   return (
     <View style={styles.container}>
@@ -871,6 +879,24 @@ export function OrdersScreen({ navigation }: any) {
           data={filteredOrders}
           renderItem={renderOrder}
           ItemSeparatorComponent={TimelineSeparator}
+          ListHeaderComponent={
+            dayProgress.total > 0 ? (
+              <View style={styles.dayProgressHeader} testID="orders-day-progress">
+                <View style={styles.dayProgressTextRow}>
+                  <Feather name="check-circle" size={14} color={Colors.success} />
+                  <ThemedText variant="label" color={Colors.text}>{dayProgress.text}</ThemedText>
+                  {dayProgress.remaining > 0 ? (
+                    <ThemedText variant="caption" color={Colors.textSecondary}>
+                      · {dayProgress.remaining} kvar
+                    </ThemedText>
+                  ) : null}
+                </View>
+                <View style={styles.dayProgressTrack}>
+                  <View style={[styles.dayProgressFill, { width: `${Math.round(dayProgress.ratio * 100)}%` }]} />
+                </View>
+              </View>
+            ) : null
+          }
           contentContainerStyle={{
             paddingHorizontal: Spacing.lg,
             paddingBottom: tabBarHeight + Spacing.xl,
@@ -1018,6 +1044,69 @@ const createOrdersStyles = () => StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     flex: 1,
+  },
+  dayProgressHeader: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
+    gap: Spacing.xs,
+  },
+  dayProgressTextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  dayProgressTrack: {
+    height: 6,
+    backgroundColor: Colors.borderLight,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  dayProgressFill: {
+    height: '100%',
+    backgroundColor: Colors.success,
+    borderRadius: 3,
+  },
+  currentCard: {
+    borderWidth: 2,
+    borderColor: Colors.primary,
+  },
+  seqBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.borderLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seqBadgeCurrent: {
+    backgroundColor: Colors.primary,
+  },
+  seqBadgeFinished: {
+    backgroundColor: Colors.successLight,
+  },
+  seqBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.textSecondary,
+  },
+  seqBadgeTextCurrent: {
+    color: Colors.textInverse,
+  },
+  onTurTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+  },
+  onTurTagText: {
+    fontSize: 9,
+    fontFamily: 'Inter_600SemiBold',
   },
   execCodesRow: {
     flexDirection: 'row',

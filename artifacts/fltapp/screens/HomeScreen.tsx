@@ -18,8 +18,9 @@ import { useOfflinePendingCount } from '../hooks/useOfflineSync';
 import { useDisruptionMonitor } from '../hooks/useDisruptionMonitor';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { WorkTimeCard } from '../components/home/WorkTimeCard';
-import { NextOrderCard } from '../components/home/NextOrderCard';
+import { NextStepCard } from '../components/home/NextStepCard';
 import { OrderPreviewList } from '../components/home/OrderPreviewList';
+import { JobActionBar } from '../components/JobActionBar';
 import { CarryOverBanner } from '../components/home/CarryOverBanner';
 import { SyncStatusRow } from '../components/home/SyncStatusRow';
 import { TeamPartnerBanner } from '../components/home/TeamPartnerBanner';
@@ -30,6 +31,8 @@ import { CameraContextModal, type PhotoContext } from '../components/CameraConte
 import { useVoiceCommands } from '../hooks/useVoiceCommands';
 import { createHomeStyles } from './HomeScreen.styles';
 import { useThemedStyles } from '../context/BrandingContext';
+import { computeNextStep, getCurrentOrderId } from '../lib/nextStep';
+import { getUncompletedTodoCount } from './TodoScreen';
 import { formatWorkTime, computeBreakSuggestion } from './HomeScreen.utils';
 import type { TimeSummary } from './HomeScreen.utils';
 import type { Order, DaySummary, WeatherData } from '../types';
@@ -77,12 +80,20 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
     integrationsHealth?.integrations?.some(i => i.critical && i.status !== 'ok' && i.status !== 'healthy');
 
   const [geofenceArrival, setGeofenceArrival] = useState<{ orderId: string; address: string } | null>(null);
+  const [todoCount, setTodoCount] = useState(0);
 
   useEffect(() => {
     return subscribeGeofenceArrival((orderId, address) => {
       setGeofenceArrival({ orderId, address });
     });
   }, []);
+
+  useEffect(() => {
+    const load = () => { getUncompletedTodoCount().then(setTodoCount).catch(() => {}); };
+    load();
+    const unsub = (navigation as { addListener?: (e: string, cb: () => void) => (() => void) }).addListener?.('focus', load);
+    return unsub;
+  }, [navigation]);
 
   const [slaBannerOrder, setSlaBannerOrder] = useState<{ orderId: string; orderNumber?: string } | null>(null);
   const { addHandler } = useWebSocket(user?.resourceId, user?.teamId);
@@ -112,7 +123,9 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   }, [refetchOrders, refetchSummary]);
 
   const activeOrders = orders?.filter(o => o.status !== 'completed' && o.status !== 'utford' && o.status !== 'avslutad' && o.status !== 'cancelled') || [];
-  const nextOrder = useMemo(() => activeOrders.find(o => !o.isLocked) || activeOrders[0], [activeOrders]);
+  const nextStep = useMemo(() => computeNextStep(orders), [orders]);
+  const nextOrder = nextStep.order;
+  const currentOrderId = useMemo(() => getCurrentOrderId(activeOrders), [activeOrders]);
 
   const queryClient = useQueryClient();
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
@@ -226,9 +239,10 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
   }, [orders]);
 
   // Determine which zones have content to render
-  const hasJustNow = !!nextOrder || !!timeSummary || (tenMinWarning && !tenMinWarningDismissed);
+  const hasJustNow = totalCount > 0 || !!nextOrder || !!timeSummary || (tenMinWarning && !tenMinWarningDismissed);
   const hasIdag = totalCount > 0 || !!taskSummary || activeOrders.length > 0;
   const hasNotices =
+    todoCount > 0 ||
     pendingCount > 0 ||
     (carryOverOrders.length > 0 && !carryOverDismissed) ||
     (breakSuggestion && !breakDismissed) ||
@@ -355,40 +369,14 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
             <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
               JUST NU
             </ThemedText>
-            <NextOrderCard
-              nextOrder={nextOrder}
+            <NextStepCard
+              nextStep={nextStep}
               nextOrderDistance={nextOrderDistance}
               navigation={navigation}
               ordersLoading={ordersLoading}
-              activeOrdersLength={activeOrders.length}
             />
-            {nextOrder ? (
-              <View style={styles.quickActions}>
-                <Pressable
-                  style={[styles.quickActionButton, { backgroundColor: Colors.infoLight }]}
-                  onPress={() => navigation.navigate('CameraCapture', { orderId: nextOrder.id })}
-                  testID="button-quick-camera"
-                >
-                  <Feather name="camera" size={22} color={Colors.primary} />
-                  <ThemedText variant="caption" color={Colors.primary} style={{ marginTop: 4 }}>Foto</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.quickActionButton, { backgroundColor: Colors.warningLight }]}
-                  onPress={() => navigation.navigate('ReportDeviation', { orderId: nextOrder.id })}
-                  testID="button-quick-deviation"
-                >
-                  <Feather name="alert-triangle" size={22} color={Colors.warning} />
-                  <ThemedText variant="caption" color={Colors.warning} style={{ marginTop: 4 }}>Avvikelse</ThemedText>
-                </Pressable>
-                <Pressable
-                  style={[styles.quickActionButton, { backgroundColor: Colors.successLight }]}
-                  onPress={() => navigation.navigate('Signature', { orderId: nextOrder.id })}
-                  testID="button-quick-signature"
-                >
-                  <Feather name="edit-3" size={22} color={Colors.success} />
-                  <ThemedText variant="caption" color={Colors.success} style={{ marginTop: 4 }}>Signatur</ThemedText>
-                </Pressable>
-              </View>
+            {nextStep.state === 'action' && nextOrder ? (
+              <JobActionBar order={nextOrder} navigation={navigation} />
             ) : null}
             <WorkTimeCard timeSummary={timeSummary} formatWorkTime={formatWorkTime} />
             <TenMinWarningCard
@@ -416,6 +404,7 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
               ordersLoading={ordersLoading}
               navigation={navigation}
               currentPosition={currentPosition}
+              currentOrderId={currentOrderId}
             />
           </View>
         ) : null}
@@ -426,6 +415,21 @@ export function HomeScreen({ navigation }: { navigation: HomeNavigation }) {
             <ThemedText variant="caption" color={Colors.textMuted} style={styles.sectionLabel}>
               NOTISER
             </ThemedText>
+            {todoCount > 0 ? (
+              <Pressable style={styles.todoRow} onPress={() => navigation.navigate('Todo')} testID="row-home-todos">
+                <View style={styles.todoIconCircle}>
+                  <Feather name="check-square" size={18} color={Colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText variant="body" style={{ fontFamily: 'Inter_600SemiBold' }}>Egna att-göra</ThemedText>
+                  <ThemedText variant="caption" color={Colors.textSecondary}>Personliga påminnelser — separat från hämtlistan</ThemedText>
+                </View>
+                <View style={styles.todoBadge}>
+                  <ThemedText variant="caption" color={Colors.textInverse} style={styles.todoBadgeText}>{todoCount}</ThemedText>
+                </View>
+                <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+              </Pressable>
+            ) : null}
             <SyncStatusRow pendingCount={pendingCount} syncBadgeOpacity={syncBadgeOpacity} />
             <CarryOverBanner
               carryOverOrders={carryOverOrders}

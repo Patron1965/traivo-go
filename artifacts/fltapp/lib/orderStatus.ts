@@ -16,6 +16,7 @@ export const TERMINAL_STATUSES: OrderStatus[] = [
   'fakturerad',
   'cancelled',
   'impossible',
+  'failed',
 ];
 
 /**
@@ -39,6 +40,10 @@ export const TERMINAL_STATUSES: OrderStatus[] = [
  */
 export function getNextStatus(current: OrderStatus): OrderStatus | null {
   switch (current) {
+    case 'ny':
+    case 'planerad':
+    case 'skapad':
+    case 'planerad_pre':
     case 'planerad_resurs':
     case 'planerad_las':
     case 'planned':
@@ -59,6 +64,10 @@ export function getNextStatus(current: OrderStatus): OrderStatus | null {
 
 export function getNextStatusLabel(status: OrderStatus): string {
   const labels: Record<string, string> = {
+    ny: 'Starta resa',
+    planerad: 'Starta resa',
+    skapad: 'Starta resa',
+    planerad_pre: 'Starta resa',
     planerad_resurs: 'Starta resa',
     planerad_las: 'Starta resa',
     planned: 'Starta resa',
@@ -73,6 +82,10 @@ export function getNextStatusLabel(status: OrderStatus): string {
 
 export function getNextStatusIcon(status: OrderStatus): string {
   const icons: Record<string, string> = {
+    ny: 'navigation',
+    planerad: 'navigation',
+    skapad: 'navigation',
+    planerad_pre: 'navigation',
     planerad_resurs: 'navigation',
     planerad_las: 'navigation',
     planned: 'navigation',
