@@ -297,7 +297,6 @@ export function TodoScreen() {
         <FlashList
           data={listData}
           renderItem={renderItem}
-          estimatedItemSize={64}
           contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
           keyExtractor={(item) => 'type' in item ? 'divider' : (item as TodoItem).id}
         />

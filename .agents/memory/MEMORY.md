@@ -7,3 +7,4 @@
 - [@types/react unification](types-react-version-unification.md) — bigint/ReactNode JSX error in a web artifact means stale install; `pnpm install` reconciles node_modules with the workspace override.
 - [Expo Go API host + prod mock mode](expo-go-api-domain.md) — phone may load the PUBLISHED deployment (not dev Metro); never force mock OFF in prod for a no-upstream demo or login 503s while health 200s.
 - [Socket.IO "Invalid namespace"](socketio-namespace-base-path.md) — io() uses the URL pathname as the namespace; a base-path-suffixed origin breaks WS while HTTP still works. Hand io() a bare origin.
+- [Expo Go native version match](expo-go-native-module-version-match.md) — a JS dep a major behind the SDK's bundled native (e.g. flash-list v1 vs v2) crashes "View config not found" in Expo Go though dev passes; align to bundledNativeModules.json.

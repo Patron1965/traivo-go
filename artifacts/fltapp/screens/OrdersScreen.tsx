@@ -870,7 +870,6 @@ export function OrdersScreen({ navigation }: any) {
         <FlashList
           data={filteredOrders}
           renderItem={renderOrder}
-          estimatedItemSize={160}
           ItemSeparatorComponent={TimelineSeparator}
           contentContainerStyle={{
             paddingHorizontal: Spacing.lg,
