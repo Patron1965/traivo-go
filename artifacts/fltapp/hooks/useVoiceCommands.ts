@@ -153,7 +153,7 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
       case 'on_site': {
         const onSiteOrder = activeOrders.find(o => o.status === 'dispatched' || o.status === 'planerad_resurs') || activeOrders[0];
         if (onSiteOrder) {
-          apiRequest('POST', `/api/mobile/orders/${onSiteOrder.id}/status`, { status: 'on_site' })
+          apiRequest('PATCH', `/api/mobile/orders/${onSiteOrder.id}/status`, { status: 'on_site' })
             .then(() => {
               queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
               const msg = `På plats markerat för ${onSiteOrder.customerName}`;
@@ -175,7 +175,7 @@ export function useVoiceCommands({ navigation, activeOrders, isOnline, queryClie
       case 'complete_order': {
         const currentOrder = activeOrders.find(o => o.status === 'in_progress' || o.status === 'on_site') || activeOrders[0];
         if (currentOrder) {
-          apiRequest('POST', `/api/mobile/orders/${currentOrder.id}/status`, { status: 'completed' })
+          apiRequest('PATCH', `/api/mobile/orders/${currentOrder.id}/status`, { status: 'completed' })
             .then(() => {
               queryClient.invalidateQueries({ queryKey: ['/api/mobile/my-orders'] });
               queryClient.invalidateQueries({ queryKey: ['/api/mobile/summary'] });
